@@ -14,3 +14,7 @@ create policy "créer ses données" on public.pointage
   for insert to authenticated with check (auth.uid() = user_id);
 create policy "modifier ses données" on public.pointage
   for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Droits d'accès pour les utilisateurs connectés (les règles ci-dessus limitent chacun à sa propre ligne).
+-- Nécessaire sur les projets Supabase récents, qui n'ouvrent plus les tables automatiquement.
+grant select, insert, update on public.pointage to authenticated;
