@@ -9,6 +9,7 @@ Interface hébergée sur **GitHub Pages**, login et données sur **Supabase** (g
 - Chaque journée peut être marquée **payée**, ou toute la semaine d'un coup depuis la fiche de la personne.
 - Totaux par personne : dû, payé, reste à payer (semaine et toutes semaines).
 - Export CSV de la semaine, sauvegarde et import de toutes les données en fichier.
+- Onglet **Historique** : toutes les actions (personnes, pointages, paiements), avec la date et l'heure, filtrables par personne.
 - Si vous changez un salaire, les journées non payées suivent le nouveau salaire ; les journées payées gardent l'ancien.
 
 ## Mise en place (une seule fois)
@@ -18,6 +19,7 @@ Interface hébergée sur **GitHub Pages**, login et données sur **Supabase** (g
 2. **SQL Editor** : collez le contenu de `supabase.sql`, puis **Run**.
    Cela crée deux tables reliées : `travailleurs` (nom, salaire journalier) et `journees` (travailleur, date, statut complet / demi / absent, payé, salaire du jour), plus une vue `totaux_travailleurs` (jours, dû, payé). Chaque utilisateur ne voit que ses lignes.
    Si vous aviez des données dans l'ancienne table `pointage` (JSON), lancez ensuite `migration-json-vers-tables.sql`.
+   Puis collez `historique.sql` et **Run** : la base note elle-même chaque ajout, modification ou suppression d'une personne ou d'un pointage (table `historique`, en lecture seule pour l'application).
 3. **Authentication > Users > Add user** : créez votre compte (e-mail + mot de passe), en cochant « Auto confirm ».
 4. **Authentication > Sign In / Providers** : désactivez « Allow new users to sign up », pour que personne d'autre ne puisse créer de compte.
 5. **Project Settings > API** : copiez « Project URL » et la clé « anon public ».

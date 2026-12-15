@@ -102,6 +102,18 @@
   dialog .actions { display:grid; gap:8px; margin-top:18px; }
   .ghost { width:100%; padding:14px; border-radius:12px; border:1px solid var(--line); background:#fff; font-weight:600; }
   .danger { color:var(--abs); }
+  /* Historique */
+  .h-day { font-weight:600; margin:16px 2px 8px; text-transform:capitalize; color:var(--muted); font-size:.85rem; }
+  .h-day:first-of-type { margin-top:4px; }
+  .h-item { display:flex; gap:10px; align-items:flex-start; background:var(--card); border-radius:12px; padding:10px 12px; margin-bottom:6px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  .h-ico { width:28px; height:28px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:.85rem; color:#fff; background:var(--head-2); }
+  .h-ico.ajout { background:var(--full); } .h-ico.suppression { background:var(--abs); } .h-ico.modification { background:var(--half); }
+  .h-txt { flex:1; min-width:0; }
+  .h-txt b { font-size:.95rem; }
+  .h-txt small { display:block; color:var(--muted); font-size:.78rem; margin-top:2px; }
+  .h-txt p { margin:2px 0 0; font-size:.9rem; }
+  .h-filter { margin-bottom:10px; }
+  select { font:inherit; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:12px; width:100%; background:#fff; color:var(--dark); }
   #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(150px + env(safe-area-inset-bottom)); background:var(--dark); color:#fff; padding:8px 14px; border-radius:99px; font-size:.85rem; z-index:9; opacity:0; transition:opacity .2s; pointer-events:none; }
   #toast.show { opacity:.92; }
 </style>
@@ -133,6 +145,11 @@
   <main>
     <section id="vJour"></section>
     <section id="vTotaux" class="hidden"></section>
+    <section id="vHisto" class="hidden">
+      <div class="h-filter"><select id="hWho" aria-label="Filtrer par personne"></select></div>
+      <div id="hList"></div>
+      <button class="ghost hidden" id="hMore">Voir plus</button>
+    </section>
   </main>
 
   <button class="fab" id="addBtn" aria-label="Ajouter une personne">+</button>
@@ -140,6 +157,7 @@
   <nav>
     <button data-v="vJour" class="sel"><span>📋</span>Pointage</button>
     <button data-v="vTotaux"><span>💰</span>Totaux</button>
+    <button data-v="vHisto"><span>🕘</span>Historique</button>
   </nav>
 </div>
 
@@ -295,6 +313,7 @@ function render() {
   $('days').innerHTML = ds.map(x => `<button data-i="${x.i}" class="${x.i === selIdx ? 'sel' : ''} ${x.key === todayKey ? 'today' : ''}">
     <small>${x.dow}</small><b>${x.n}</b></button>`).join('');
   $('days').classList.toggle('hidden', view !== 'vJour');
+  document.querySelector('.week').classList.toggle('hidden', view === 'vHisto');
   $('addBtn').classList.toggle('hidden', view !== 'vJour');
 
   // Vue pointage
@@ -364,6 +383,8 @@ document.querySelector('nav').addEventListener('click', e => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('sel', x === b));
   $('vJour').classList.toggle('hidden', view !== 'vJour');
   $('vTotaux').classList.toggle('hidden', view !== 'vTotaux');
+  $('vHisto').classList.toggle('hidden', view !== 'vHisto');
+  if (view === 'vHisto') loadHisto(true);
   render(); window.scrollTo(0, 0);
 });
 
@@ -457,6 +478,48 @@ $('importFile').addEventListener('change', async e => {
     await load(); render(); toast('Données importées');
   } catch { toast('Fichier non reconnu'); }
 });
+
+// ---------- Historique (écrit par la base, ici en lecture seule) ----------
+const H_PAGE = 50, H_ICO = { ajout: '+', modification: '✎', suppression: '✕' };
+let histo = [], hDone = false;
+async function loadHisto(reset) {
+  if (reset) {
+    histo = []; hDone = false;
+    const cur = $('hWho').value; // garde le filtre choisi
+    $('hWho').innerHTML = '<option value="">Toutes les personnes</option>' +
+      db.people.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    $('hWho').value = db.people.some(p => p.id === cur) ? cur : '';
+    $('hList').innerHTML = '<div class="empty">Chargement…</div>';
+  }
+  let q = sb.from('historique').select('id, quand, objet, action, travailleur_nom, jour, detail')
+    .order('quand', { ascending: false }).order('id', { ascending: false })
+    .range(histo.length, histo.length + H_PAGE - 1);
+  if ($('hWho').value) q = q.eq('travailleur_id', $('hWho').value);
+  const { data, error } = await q;
+  if (error) { $('hList').innerHTML = '<div class="empty">Historique indisponible.</div>'; $('hMore').classList.add('hidden'); return; }
+  histo = histo.concat(data); hDone = data.length < H_PAGE;
+  renderHisto();
+}
+function renderHisto() {
+  $('hMore').classList.toggle('hidden', hDone);
+  if (!histo.length) { $('hList').innerHTML = '<div class="empty">Aucune action enregistrée pour l\'instant.</div>'; return; }
+  let lastDay = '', html = '';
+  for (const h of histo) {
+    const t = new Date(h.quand), day = keyOf(t);
+    if (day !== lastDay) {
+      lastDay = day;
+      html += `<div class="h-day">${day === todayKey ? 'Aujourd\'hui' : t.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>`;
+    }
+    const heure = t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const quoi = h.objet === 'personne' ? 'Personne'
+      : 'Pointage du ' + new Date(h.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+    html += `<div class="h-item"><div class="h-ico ${h.action}">${H_ICO[h.action] || '•'}</div>
+      <div class="h-txt"><b>${esc(h.travailleur_nom || '?')}</b><p>${esc(h.detail)}</p><small>${heure} · ${esc(quoi)}</small></div></div>`;
+  }
+  $('hList').innerHTML = html;
+}
+$('hWho').onchange = () => { histo = []; hDone = false; loadHisto(false); };
+$('hMore').onclick = () => loadHisto(false);
 
 function exportCsv() {
   const ds = days(), keys = ds.map(x => x.key), q = v => `"${String(v).replace(/"/g, '""')}"`;
