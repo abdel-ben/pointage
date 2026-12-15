@@ -28,14 +28,16 @@ function WorkerCard({ worker, data, project, days, selectedIndex, onSetStatus, o
   </div>;
 }
 
+// Attendance of the open project: only its workers (`workers`), days recorded under `project`.
 export default function DayView(props) {
-  const { data, days, selectedIndex } = props, selected = days[selectedIndex];
-  if (!data.workers.length)
-    return <section><div className="empty">Aucune personne pour l'instant.<br />Touchez <b>+</b> pour ajouter la première.</div></section>;
-  const present = data.workers.filter(w => { const e = data.attendance[entryKey(w.id, selected.key)]; return e && e.status !== 'absent'; }).length;
+  const { data, workers, project, days, selectedIndex } = props, selected = days[selectedIndex];
+  if (!workers.length)
+    return <section><div className="empty">Aucune personne sur ce projet.<br />Touchez <b>+</b> pour en ajouter une.</div></section>;
+  const present = workers.filter(w => { const e = data.attendance[entryKey(w.id, selected.key)];
+    return e && e.project === project && e.status !== 'absent'; }).length;
   return <section>
     <div className="daytitle">{selected.date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
-      <small>{present} / {data.workers.length} présents</small></div>
-    {data.workers.map(w => <WorkerCard key={w.id} worker={w} {...props} />)}
+      <small>{present} / {workers.length} présents</small></div>
+    {workers.map(w => <WorkerCard key={w.id} worker={w} {...props} />)}
   </section>;
 }

@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { dateKey, mondayOf, weekDays, totals, teamTotals, fromRows, attendanceRow, setStatus, togglePaid,
-         removeWorker, updateWorker, payDays, weekCsv, historyGroups, currentProject, projectName, addProject } from './logic.js';
+         removeWorker, updateWorker, payDays, weekCsv, historyGroups, projectName, addProject, projectWorkers, attachWorker, detachWorker, projectSummary } from './logic.js';
 
 const ali = { id: 'a', name: 'Ali', rate: 200 };
 const said = { id: 's', name: 'Saïd', rate: 150 };
-const villa = { id: 'v', name: 'Villa' };
+const villa = { id: 'v', name: 'Villa', workerIds: ['a', 's'] };
 const sample = () => ({
   workers: [ali, said],
   projects: [villa],
@@ -51,8 +51,10 @@ describe('database rows ↔ memory', () => {
   it('Supabase rows → memory', () => {
     const data = fromRows([{ id: 'a', name: 'Ali', daily_rate: '200.00' }],
       [{ worker_id: 'a', day: '2026-12-14', status: 'half', paid: true, daily_rate: '200.00', project_id: 'v' }],
-      [{ id: 'v', name: 'Villa', created_at: '2026-12-01' }]);
-    expect(data).toEqual({ workers: [{ id: 'a', name: 'Ali', rate: 200 }], projects: [villa],
+      [{ id: 'v', name: 'Villa', created_at: '2026-12-01' }, { id: 'e', name: 'École' }],
+      [{ project_id: 'v', worker_id: 'a' }]);
+    expect(data).toEqual({ workers: [{ id: 'a', name: 'Ali', rate: 200 }],
+                           projects: [{ id: 'v', name: 'Villa', workerIds: ['a'] }, { id: 'e', name: 'École', workerIds: [] }],
                            attendance: { 'a|2026-12-14': { status: 'half', paid: true, rate: 200, project: 'v' } } });
   });
   it('attendance day → Supabase row', () => {
@@ -114,7 +116,7 @@ describe('changes', () => {
     const data = removeWorker(sample(), 'a');
     expect(data.workers).toEqual([said]);
     expect(Object.keys(data.attendance)).toEqual(['s|2026-12-14']);
-    expect(data.projects).toEqual([villa]);
+    expect(data.projects).toEqual([{ ...villa, workerIds: ['s'] }]); // no longer attached anywhere
   });
   it('updating a worker keeps the projects', () => {
     expect(updateWorker(sample(), 'a', 'Ali', 250).projects).toEqual([villa]);
@@ -122,19 +124,30 @@ describe('changes', () => {
 });
 
 describe('projects', () => {
-  it('current project: the wanted one if it exists, else the first, else none', () => {
-    const data = twoProjects();
-    expect(currentProject(data, 's2')).toBe('s2');
-    expect(currentProject(data, 'deleted')).toBe('v');
-    expect(currentProject(data, undefined)).toBe('v');
-    expect(currentProject({ ...data, projects: [] }, 's2')).toBeNull();
-  });
-  it('adding a project, finding its name', () => {
+  it('adding a project (no worker yet), finding its name', () => {
     const data = addProject(sample(), { id: 's2', name: 'École' });
     expect(data.projects.map(p => p.name)).toEqual(['Villa', 'École']);
+    expect(data.projects[1].workerIds).toEqual([]);
     expect(projectName(data, 's2')).toBe('École');
     expect(projectName(data, 'x')).toBe('');
     expect(sample().projects).toHaveLength(1); // no mutation
+  });
+  it('a worker can be attached to several projects; detaching keeps the days', () => {
+    let data = attachWorker(twoProjects(), 's2', 'a');
+    expect(projectWorkers(data, 's2')).toEqual([ali]);
+    expect(projectWorkers(data, 'v')).toEqual([ali, said]);
+    expect(attachWorker(data, 's2', 'a').projects[1].workerIds).toEqual(['a']); // no duplicate
+    data = detachWorker(data, 'v', 'a');
+    expect(projectWorkers(data, 'v')).toEqual([said]);
+    expect(data.attendance['a|2026-12-14'].project).toBe('v');
+    expect(projectWorkers(data, 'unknown')).toEqual([]);
+  });
+  it('project summary: workers, present on the day (on this project only), remaining owed', () => {
+    const data = twoProjects();
+    expect(projectSummary(data, 'v', '2026-12-14')).toEqual({ workers: 2, present: 2, remaining: 330 });
+    expect(projectSummary(data, 'v', '2026-12-15')).toEqual({ workers: 2, present: 0, remaining: 330 }); // Ali is at the school
+    expect(projectSummary(data, 's2', '2026-12-15')).toEqual({ workers: 0, present: 1, remaining: 100 });
+    expect(projectSummary(data, 'v', '2026-12-16')).toEqual({ workers: 2, present: 0, remaining: 330 }); // absent
   });
   it('totals filtered by project', () => {
     const data = twoProjects();

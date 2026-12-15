@@ -103,10 +103,15 @@ dialog .actions { display:grid; gap:8px; margin-top:18px; }
 .h-filter { margin-bottom:10px; }
 select { font:inherit; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:12px; width:100%; background:#fff; color:var(--dark); }
 
-/* Selected project (header) and a day recorded under another project */
-.project { max-width:640px; margin:8px auto 0; }
-.project select { padding:8px 10px; font-weight:600; background:var(--head-2); color:#fff; border-color:transparent; }
-.project button { width:100%; padding:8px 10px; border-radius:12px; border:1px dashed rgba(255,255,255,.6); background:none; color:#fff; font:inherit; font-weight:600; }
+/* Projects (home page) and a day recorded under another project */
+.project-card { display:block; width:100%; text-align:left; border:0; font:inherit; color:inherit; }
+.project-card .chevron { font-size:1.5rem; color:var(--muted); line-height:1; }
+.project-stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:10px; }
+.project-stats div { background:var(--soft); border-radius:10px; padding:8px; }
+.project-stats small { display:block; color:var(--muted); font-size:.75rem; }
+.project-stats b { font-size:.95rem; }
+.project-stats .due { color:var(--abs); }
 .elsewhere { font-size:.8rem; color:var(--half); margin:-2px 0 8px; }
 .choices button.on.other { opacity:.55; }
 .hint { font-size:.9rem; opacity:.8; margin:0 0 10px; }
+nav button:disabled { opacity:.35; }

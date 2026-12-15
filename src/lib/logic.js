@@ -1,9 +1,10 @@
 // Pure logic (no React, no Supabase): weeks, totals, conversions, data changes, CSV export.
 //
-// In-memory data: { workers: [{id, name, rate}], projects: [{id, name}],
+// In-memory data: { workers: [{id, name, rate}], projects: [{id, name, workerIds: [workerId]}],
 //                   attendance: { "workerId|YYYY-MM-DD": {status: 'full'|'half'|'absent', paid: bool, rate: number, project: projectId} } }
 // "rate" is copied into each attendance day: changing a worker's rate does not change days already paid.
-// Projects: one day of one worker belongs to ONE project (a worker is not split across projects on the same day).
+// Projects: a worker can be attached to several projects (workerIds), but one day of one worker
+// belongs to ONE project (a worker is not split across projects on the same day).
 // Every function that changes data returns new objects (no mutation), for React.
 
 export const STATUSES = ['full', 'half', 'absent'];
@@ -48,9 +49,11 @@ export function teamTotals(data, projectId) {
 }
 
 // ---------- Database rows ↔ memory ----------
-export function fromRows(workerRows, attendanceRows, projectRows = []) {
+// memberRows: project_workers rows {project_id, worker_id}; workerIds keep the order of the rows.
+export function fromRows(workerRows, attendanceRows, projectRows = [], memberRows = []) {
   const data = { workers: workerRows.map(r => ({ id: r.id, name: r.name, rate: Number(r.daily_rate) })),
-                 projects: projectRows.map(r => ({ id: r.id, name: r.name })), attendance: {} };
+                 projects: projectRows.map(r => ({ id: r.id, name: r.name,
+                   workerIds: memberRows.filter(m => m.project_id === r.id).map(m => m.worker_id) })), attendance: {} };
   for (const r of attendanceRows) data.attendance[entryKey(r.worker_id, r.day)] =
     { status: r.status, paid: r.paid, rate: Number(r.daily_rate), project: r.project_id };
   return data;
@@ -59,13 +62,27 @@ export const attendanceRow = (workerId, day, e, now = new Date()) => ({ worker_i
                                                                        paid: !!e.paid, daily_rate: e.rate || 0, updated_at: now.toISOString() });
 
 // ---------- Projects ----------
-// Project in use: the wanted one if it still exists, otherwise the first one (null when there is none).
-export function currentProject(data, wantedId) {
-  const list = data.projects || [];
-  return (list.find(p => p.id === wantedId) || list[0] || null)?.id ?? null;
+export const findProject = (data, id) => (data.projects || []).find(p => p.id === id) || null;
+export const projectName = (data, id) => (findProject(data, id) || {}).name || '';
+export const addProject = (data, project) => ({ ...data, projects: [...(data.projects || []), { workerIds: [], ...project }] });
+// Workers of a project, in the workers' order (the order they were created).
+export function projectWorkers(data, projectId) {
+  const p = findProject(data, projectId);
+  return p ? data.workers.filter(w => p.workerIds.includes(w.id)) : [];
 }
-export const projectName = (data, id) => ((data.projects || []).find(p => p.id === id) || {}).name || '';
-export const addProject = (data, project) => ({ ...data, projects: [...(data.projects || []), project] });
+// Attach / detach a worker; detaching keeps the attendance days already recorded on the project.
+const mapProject = (data, projectId, f) => ({ ...data, projects: data.projects.map(p => p.id === projectId ? f(p) : p) });
+export const attachWorker = (data, projectId, workerId) =>
+  mapProject(data, projectId, p => p.workerIds.includes(workerId) ? p : { ...p, workerIds: [...p.workerIds, workerId] });
+export const detachWorker = (data, projectId, workerId) =>
+  mapProject(data, projectId, p => ({ ...p, workerIds: p.workerIds.filter(id => id !== workerId) }));
+// Home page card: workers attached, present on this project on `day`, amount still owed on this project (all weeks).
+export function projectSummary(data, projectId, day) {
+  const p = findProject(data, projectId), ids = p ? p.workerIds : [];
+  const present = Object.entries(data.attendance).filter(([k, e]) =>
+    k.endsWith('|' + day) && e.project === projectId && e.status !== 'absent').length;
+  return { workers: ids.length, present, remaining: teamTotals(data, projectId).remaining };
+}
 
 // ---------- Changes ----------
 // Tapping a status: tapping the same one again clears the day; switching to "absent" removes the payment.
@@ -87,7 +104,8 @@ export function togglePaid(data, workerId, day) {
 export const addWorker = (data, worker) => ({ ...data, workers: [...data.workers, worker] });
 export function removeWorker(data, workerId) {
   const attendance = Object.fromEntries(Object.entries(data.attendance).filter(([k]) => !k.startsWith(workerId + '|')));
-  return { ...data, workers: data.workers.filter(w => w.id !== workerId), attendance };
+  const projects = (data.projects || []).map(p => ({ ...p, workerIds: p.workerIds.filter(id => id !== workerId) }));
+  return { ...data, workers: data.workers.filter(w => w.id !== workerId), projects, attendance };
 }
 // Name and rate; unpaid days follow the new rate, paid days keep the old one.
 export function updateWorker(data, workerId, name, rate) {

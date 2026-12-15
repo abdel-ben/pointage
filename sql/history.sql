@@ -62,6 +62,29 @@ drop trigger if exists log_changes on public.workers;
 create trigger log_changes after insert or update or delete on public.workers
   for each row execute function public.log_worker_changes();
 
+-- ---------- Workers attached to projects ----------
+create or replace function public.log_project_worker_changes() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  r record;
+  wname text;
+  pname text;
+begin
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  select w.name into wname from public.workers w where w.id = r.worker_id;
+  select p.name into pname from public.projects p where p.id = r.project_id;
+  -- Worker or project being deleted: their links go with them, nothing to add
+  if wname is null or pname is null then return r; end if;
+  insert into public.history (user_id, entity, action, worker_id, worker_name, detail)
+  values (r.user_id, 'worker', 'update', r.worker_id, wname,
+          case when tg_op = 'DELETE' then 'Retiré du projet « ' else 'Ajouté au projet « ' end || pname || ' »');
+  return r;
+end $$;
+
+drop trigger if exists log_changes on public.project_workers;
+create trigger log_changes after insert or delete on public.project_workers
+  for each row execute function public.log_project_worker_changes();
+
 -- ---------- Attendance ----------
 create or replace function public.log_attendance_changes() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -119,6 +142,7 @@ create trigger log_changes after insert or update or delete on public.attendance
 -- These functions are for the triggers only: nobody can call them directly.
 revoke execute on function public.log_worker_changes()     from public, anon, authenticated;
 revoke execute on function public.log_attendance_changes() from public, anon, authenticated;
+revoke execute on function public.log_project_worker_changes() from public, anon, authenticated;
 
 -- ---------- Security: read-only, own rows ----------
 alter table public.history enable row level security;

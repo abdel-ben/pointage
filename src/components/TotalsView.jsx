@@ -3,8 +3,9 @@ import { totals, teamTotals } from '../lib/logic.js';
 import { Mad, Totals } from './Amount.jsx';
 
 // Totals across all weeks, for all projects or a single one
-export default function TotalsView({ data }) {
-  const [only, setOnly] = useState('');   // '' = all projects
+// initialProject: the open project (the filter starts on it).
+export default function TotalsView({ data, initialProject }) {
+  const [only, setOnly] = useState(initialProject || '');   // '' = all projects
   if (!data.workers.length) return <section><div className="empty">Aucune personne pour l'instant.</div></section>;
   const projectId = data.projects.some(p => p.id === only) ? only : null;
   return <section>
