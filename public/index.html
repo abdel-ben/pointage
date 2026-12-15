@@ -3,11 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d2329">
+<meta name="theme-color" content="#14433a">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pointage">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <title>Pointage chantier</title>
 <style>
-  :root { --full:#1a7f37; --half:#c98a00; --abs:#b42318; --pay:#0b5cad; --line:#e3e6ea; --muted:#5b6570; --dark:#1d2329; --bg:#f2f4f6; }
+  :root { --full:#2e7d4f; --half:#cf8a12; --abs:#b3261e; --pay:#14433a; --pay-bg:#e3efe9; --line:#e8dfd2; --muted:#6b6257; --dark:#2a2520; --bg:#f6f1e9;
+          /* Couleurs du thème : vert profond et terre cuite */
+          --head:#14433a; --head-2:#21594d; --chip:#1b5045; --chip-text:#bcd6cc; --today:#e9b872;
+          --accent:#c4561d; --accent-text:#fff; --card:#fffdf9; --soft:#efe8dc; --due-light:#ffb4a8; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; background:var(--bg); color:var(--dark); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
   button { font:inherit; cursor:pointer; color:inherit; }
@@ -18,23 +27,23 @@
   #login { max-width:380px; margin:0 auto; padding:18vh 20px 20px; }
   #login h1 { font-size:1.6rem; margin:0 0 24px; }
   #login input { margin-bottom:12px; }
-  .primary { width:100%; padding:16px; border:0; border-radius:12px; background:var(--dark); color:#fff; font-weight:600; font-size:1rem; }
+  .primary { width:100%; padding:16px; border:0; border-radius:12px; background:var(--accent); color:var(--accent-text); font-weight:600; font-size:1rem; }
   .err { color:var(--abs); min-height:1.3em; margin:10px 0 0; }
 
   /* En-tête */
-  header { position:sticky; top:0; z-index:5; background:var(--dark); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; }
+  header { position:sticky; top:0; z-index:5; background:var(--head); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; }
   .top { display:flex; align-items:center; gap:8px; max-width:640px; margin:0 auto; }
   .top h1 { margin:0; font-size:1.05rem; flex:1; }
   .icon { background:none; border:0; color:#fff; padding:8px 10px; font-size:1.2rem; border-radius:10px; }
   .week { display:flex; align-items:center; max-width:640px; margin:6px auto 0; }
   .week span { flex:1; text-align:center; font-size:.9rem; opacity:.9; }
-  .week button { background:#333c45; border:0; color:#fff; width:44px; height:36px; border-radius:10px; font-size:1.2rem; }
+  .week button { background:var(--head-2); border:0; color:#fff; width:44px; height:36px; border-radius:10px; font-size:1.2rem; }
   .days { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; max-width:640px; margin:10px auto 0; }
-  .days button { border:0; border-radius:10px; padding:6px 0; background:#2b333b; color:#c9d1d9; line-height:1.15; }
+  .days button { border:0; border-radius:10px; padding:6px 0; background:var(--chip); color:var(--chip-text); line-height:1.15; }
   .days button b { display:block; font-size:1.05rem; color:#fff; }
   .days button small { font-size:.7rem; text-transform:capitalize; }
-  .days button.today { box-shadow:inset 0 0 0 2px #6e7781; }
-  .days button.sel { background:#fff; color:var(--dark); }
+  .days button.today { box-shadow:inset 0 0 0 2px var(--today); }
+  .days button.sel { background:var(--card); color:var(--dark); }
   .days button.sel b { color:var(--dark); }
 
   main { max-width:640px; margin:0 auto; padding:12px 12px calc(96px + env(safe-area-inset-bottom)); }
@@ -42,7 +51,7 @@
   .daytitle small { font-weight:400; color:var(--muted); text-transform:none; }
 
   /* Carte personne */
-  .card { background:#fff; border-radius:16px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .card { background:var(--card); border-radius:16px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
   .head { display:flex; align-items:center; gap:10px; }
   .head .who { flex:1; min-width:0; }
   .head .who b { display:block; font-size:1.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -54,10 +63,10 @@
   .choices button[data-s=H].on { background:var(--half); border-color:var(--half); color:#fff; }
   .choices button[data-s=A].on { background:var(--abs); border-color:var(--abs); color:#fff; }
   .paybtn { width:100%; margin-top:8px; border:2px dashed var(--line); background:#fff; border-radius:12px; padding:10px; font-weight:600; color:var(--muted); }
-  .paybtn.on { border:2px solid var(--pay); background:#e8f1fb; color:var(--pay); }
+  .paybtn.on { border:2px solid var(--pay); background:var(--pay-bg); color:var(--pay); }
   .paybtn:disabled { opacity:.45; }
   .strip { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:12px; }
-  .strip button { border:0; border-radius:8px; height:30px; background:#eef0f3; font-size:.78rem; font-weight:700; color:#fff; position:relative; }
+  .strip button { border:0; border-radius:8px; height:30px; background:var(--soft); font-size:.78rem; font-weight:700; color:#fff; position:relative; }
   .strip button.F { background:var(--full); } .strip button.H { background:var(--half); } .strip button.A { background:var(--abs); }
   .strip button.sel { outline:2px solid var(--dark); outline-offset:1px; }
   .strip button.P::after { content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:#fff; }
@@ -66,6 +75,7 @@
   .sums div { background:var(--bg); border-radius:10px; padding:6px 2px; }
   .sums small { display:block; color:var(--muted); font-size:.72rem; }
   .sums b { font-size:.95rem; }
+  .cur { font-size:.75em; font-weight:600; opacity:.75; }
   .due { color:var(--abs); }
   .empty { text-align:center; color:var(--muted); padding:40px 20px; }
 
@@ -73,16 +83,16 @@
   nav { position:fixed; bottom:0; left:0; right:0; z-index:5; background:#fff; border-top:1px solid var(--line); display:flex; padding-bottom:env(safe-area-inset-bottom); }
   nav button { flex:1; border:0; background:none; padding:10px 0 12px; font-size:.8rem; color:var(--muted); }
   nav button span { display:block; font-size:1.3rem; }
-  nav button.sel { color:var(--dark); font-weight:600; }
-  .fab { position:fixed; right:16px; bottom:calc(78px + env(safe-area-inset-bottom)); z-index:6; width:58px; height:58px; border-radius:50%; border:0; background:var(--dark); color:#fff; font-size:1.8rem; box-shadow:0 4px 12px rgba(0,0,0,.25); }
+  nav button.sel { color:var(--accent); font-weight:600; }
+  .fab { position:fixed; right:16px; bottom:calc(78px + env(safe-area-inset-bottom)); z-index:6; width:58px; height:58px; border-radius:50%; border:0; background:var(--accent); color:var(--accent-text); font-size:1.8rem; box-shadow:0 4px 12px rgba(0,0,0,.25); }
 
   /* Totaux */
   .tot-row { display:flex; justify-content:space-between; align-items:center; }
   .tot-row b { font-size:1.05rem; }
-  .grand { background:var(--dark); color:#fff; }
-  .grand .sums div { background:#333c45; }
-  .grand .sums small { color:#c9d1d9; }
-  .grand .due { color:#ffb4a8; }
+  .grand { background:var(--head); color:#fff; }
+  .grand .sums div { background:var(--head-2); }
+  .grand .sums small { color:var(--chip-text); }
+  .grand .due { color:var(--due-light); }
 
   /* Fenêtres */
   dialog { border:0; border-radius:20px 20px 0 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); width:100%; max-width:640px; margin:auto auto 0; }
@@ -137,7 +147,7 @@
   <form method="dialog">
     <h2 id="pTitle"></h2>
     <label for="pName">Nom</label><input id="pName" required>
-    <label for="pRate">Salaire journalier</label><input id="pRate" type="number" inputmode="decimal" min="0" step="any">
+    <label for="pRate">Salaire journalier (MAD)</label><input id="pRate" type="number" inputmode="decimal" min="0" step="any">
     <div class="actions">
       <button class="primary" value="save">Enregistrer</button>
       <button class="ghost" value="paywk" id="pPayWk">Marquer toute la semaine payée</button>
@@ -151,6 +161,7 @@
   <form method="dialog">
     <h2>Menu</h2>
     <div class="actions">
+      <button class="ghost hidden" value="install" id="installBtn">Installer l'application</button>
       <button class="ghost" value="csv">Exporter la semaine (CSV)</button>
       <button class="ghost" value="today">Revenir à aujourd'hui</button>
       <button class="ghost danger" value="logout">Se déconnecter</button>
@@ -169,6 +180,7 @@ const VAL = { F:1, H:0.5, A:0 }, TXT = { F:'C', H:'½', A:'A' };
 const pad = n => String(n).padStart(2, '0');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR');
+const mad = n => `${num(n)} <span class="cur">MAD</span>`; // montant avec la devise
 const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const $ = id => document.getElementById(id);
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 1600); }
@@ -190,7 +202,9 @@ function save() {
 }
 function showLogin() { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); }
 async function start() {
-  const r = await fetch('/api/data');
+  let r;
+  try { r = await fetch('/api/data'); }
+  catch { toast('Pas de connexion au serveur'); setTimeout(start, 5000); return; } // hors ligne : on réessaie
   if (r.status === 401) return showLogin();
   db = await r.json();
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
@@ -231,9 +245,9 @@ function sums(pid, keys) {
   return { jours, du, paye, reste: du - paye };
 }
 const sumsHtml = t => `<div class="sums">
-  <div><small>Dû (${num(t.jours)} j)</small><b>${num(t.du)}</b></div>
-  <div><small>Payé</small><b>${num(t.paye)}</b></div>
-  <div><small>Reste</small><b class="${t.reste > 0 ? 'due' : ''}">${num(t.reste)}</b></div></div>`;
+  <div><small>Dû (${num(t.jours)} j)</small><b>${mad(t.du)}</b></div>
+  <div><small>Payé</small><b>${mad(t.paye)}</b></div>
+  <div><small>Reste</small><b class="${t.reste > 0 ? 'due' : ''}">${mad(t.reste)}</b></div></div>`;
 
 // ---------- Affichage ----------
 let view = 'vJour';
@@ -257,7 +271,7 @@ function render() {
         const m = db.marks[p.id + '|' + sel.key], s = m ? m.s : '';
         const canPay = m && m.s !== 'A';
         return `<div class="card" data-p="${p.id}">
-          <div class="head"><div class="who"><b>${esc(p.name)}</b><small>${num(p.rate || 0)} / jour</small></div>
+          <div class="head"><div class="who"><b>${esc(p.name)}</b><small>${mad(p.rate || 0)} / jour</small></div>
             <button class="edit" data-act="edit">Modifier</button></div>
           <div class="choices">
             <button data-s="F" class="${s === 'F' ? 'on' : ''}">Journée</button>
@@ -275,7 +289,7 @@ function render() {
   // Vue totaux (toutes les semaines)
   const all = { jours: 0, du: 0, paye: 0, reste: 0 };
   const cards = db.people.map(p => { const t = sums(p.id, null); for (const k in all) all[k] += t[k];
-    return `<div class="card"><div class="tot-row"><b>${esc(p.name)}</b><small>${num(p.rate || 0)} / jour</small></div>${sumsHtml(t)}</div>`; }).join('');
+    return `<div class="card"><div class="tot-row"><b>${esc(p.name)}</b><small>${mad(p.rate || 0)} / jour</small></div>${sumsHtml(t)}</div>`; }).join('');
   $('vTotaux').innerHTML = db.people.length
     ? `<div class="daytitle">Toutes les semaines</div><div class="card grand"><div class="tot-row"><b>Total équipe</b></div>${sumsHtml(all)}</div>${cards}`
     : '<div class="empty">Aucune personne pour l\'instant.</div>';
@@ -359,11 +373,20 @@ $('dlgMenu').addEventListener('close', async () => {
   if (a === 'csv') exportCsv();
   if (a === 'today') { monday = mondayOf(now); selIdx = (now.getDay() + 6) % 7; render(); }
   if (a === 'logout') { await api('POST', '/api/logout'); showLogin(); }
+  if (a === 'install' && installPrompt) {
+    installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $('installBtn').classList.add('hidden');
+  }
 });
+
+// ---------- Application installable (PWA) ----------
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('installBtn').classList.remove('hidden'); });
+window.addEventListener('appinstalled', () => { installPrompt = null; $('installBtn').classList.add('hidden'); toast('Application installée'); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 function exportCsv() {
   const ds = days(), keys = ds.map(x => x.key), q = v => `"${String(v).replace(/"/g, '""')}"`;
-  const lines = [['Personne', 'Salaire/jour', ...ds.map(x => `${x.dow} ${x.key}`), 'Jours', 'Dû', 'Payé', 'Reste'].join(';')];
+  const lines = [['Personne', 'Salaire/jour (MAD)', ...ds.map(x => `${x.dow} ${x.key}`), 'Jours', 'Dû (MAD)', 'Payé (MAD)', 'Reste (MAD)'].join(';')];
   db.people.forEach(p => {
     const t = sums(p.id, keys);
     lines.push([q(p.name), num(p.rate || 0), ...ds.map(x => { const m = db.marks[p.id + '|' + x.key];

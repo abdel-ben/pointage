@@ -14,6 +14,10 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'donnees');
 const DATA_FILE = path.join(DATA_DIR, 'pointage.json');
 const ACCOUNT_FILE = path.join(DATA_DIR, 'compte.json');
 const PAGE = path.join(__dirname, 'public', 'index.html');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+// Fichiers publics de l'application installable (PWA) : manifeste, service worker, icônes
+const TYPES = { '.webmanifest': 'application/manifest+json', '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.css': 'text/css; charset=utf-8', '.ico': 'image/x-icon' };
 const SESSION_DAYS = 30;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -105,6 +109,17 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
         'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
       return fs.createReadStream(PAGE).pipe(res);
+    }
+    if (req.method === 'GET' && !url.startsWith('/api/')) {
+      // Fichier statique de public/, sans possibilité de sortir du dossier
+      let rel; try { rel = decodeURIComponent(url); } catch { return send(res, 400, { error: 'Requête invalide' }); }
+      const file = path.resolve(PUBLIC_DIR, '.' + rel);
+      const type = TYPES[path.extname(file).toLowerCase()];
+      if (type && file.startsWith(PUBLIC_DIR + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+        res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': url === '/sw.js' ? 'no-cache' : 'public, max-age=3600' });
+        return fs.createReadStream(file).pipe(res);
+      }
     }
     if (req.method === 'POST' && url === '/api/login') {
       if (blocked(ip)) return send(res, 429, { error: 'Trop d\'essais. Réessayez dans 5 minutes.' });
