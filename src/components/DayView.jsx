@@ -18,7 +18,7 @@ function WorkerCard({ worker, data, project, days, selectedIndex, onSetStatus, o
         <button key={value} data-status={value} className={status === value ? (elsewhere ? 'on other' : 'on') : ''} onClick={() => onSetStatus(worker, value)}>{label}</button>)}
     </div>
     <button className={`paybtn ${e && e.paid ? 'on' : ''}`} disabled={!canPay} onClick={() => onTogglePaid(worker)}>
-      {e && e.paid ? '✓ Journée payée' : 'Non payée · toucher pour marquer payée'}</button>
+      {e && e.paid ? '✓ Journée payée' : e && !canPay ? 'Pas de paie ce jour' : 'Non payée · toucher pour marquer payée'}</button>
     <div className="strip">
       {days.map(x => { const d = data.attendance[entryKey(worker.id, x.key)];
         return <button key={x.key} className={`${d ? d.status : ''} ${d && d.paid ? 'paid' : ''} ${x.index === selectedIndex ? 'sel' : ''}`}

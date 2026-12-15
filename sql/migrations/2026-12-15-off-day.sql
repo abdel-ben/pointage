@@ -25,4 +25,14 @@ language sql immutable set search_path = '' as $$
   select case s when 'full' then 'Journée' when 'half' then '½ journée' when 'absent' then 'Absent' when 'off' then 'Repos' else s end
 $$;
 
+-- Safety net: no other (differently named) check constraint is left on attendance that could still refuse 'off'.
+do $$
+begin
+  if exists (select 1 from pg_constraint
+             where conrelid = 'public.attendance'::regclass and contype = 'c'
+               and conname not in ('attendance_status_check', 'attendance_daily_rate_check', 'attendance_only_worked_paid')) then
+    raise exception 'Unexpected check constraint on public.attendance: check its name before migrating';
+  end if;
+end $$;
+
 commit;

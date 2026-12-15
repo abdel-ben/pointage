@@ -13,7 +13,7 @@ export const STATUSES = ['full', 'half', 'absent', 'off'];
 export const DAY_VALUE = { full: 1, half: 0.5, absent: 0, off: 0 };
 export const SHORT_LABEL = { full: 'C', half: '½', absent: 'A', off: 'R' }; // shown in the week strip and CSV (French UI)
 // Worked day: counts as present and can be paid.
-export const isWorked = status => status === 'full' || status === 'half';
+export const isWorked = status => DAY_VALUE[status] > 0;
 export const EMPTY = { workers: [], projects: [], attendance: {} };
 
 const pad = n => String(n).padStart(2, '0');
