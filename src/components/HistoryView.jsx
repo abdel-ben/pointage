@@ -32,12 +32,12 @@ export default function HistoryView({ workers, todayKey, workerId, projectFilter
   </div>);
 
   return <section>
-    {workers.length > 1 && <div className="h-filter">
+    <div className="h-filter">
       <select aria-label="Filtrer par personne" value={workerId} onChange={e => onWorkerId(e.target.value)}>
         <option value="">Toutes les personnes</option>
         {workers.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
       </select>
-    </div>}
+    </div>
     {content}
     {rows && rows.length > 0 && !done && !failed && <button className="ghost" onClick={() => loadMore(rows, false)}>Voir plus</button>}
   </section>;
