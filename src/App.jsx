@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sb, load, q, runQueries } from './lib/supabase.js';
 import { VIDE, keyOf, mondayOf, dayIndex, addDays, weekDays, chooseStatus, togglePaid, addPerson, removePerson,
-         updatePerson, payDays, importRows, weekCsv } from './lib/logique.js';
+         updatePerson, payDays, weekCsv } from './lib/logique.js';
 import Login from './composants/Login.jsx';
 import EnTete from './composants/EnTete.jsx';
 import VueJour from './composants/VueJour.jsx';
@@ -22,7 +22,6 @@ export default function App() {
   const [phase, setPhase] = useState('demarrage');   // demarrage | login | app
   const [loginError, setLoginError] = useState('');
   const [db, setDb] = useState(VIDE);
-  const [userId, setUserId] = useState(null);
   const [monday, setMonday] = useState(() => mondayOf(now));
   const [selIdx, setSelIdx] = useState(dayIndex(now));
   const [view, setView] = useState('vJour');
@@ -31,7 +30,6 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [toast, showToast] = useToast();
-  const importRef = useRef(null);
 
   const days = useMemo(() => weekDays(monday), [monday]);
   const sel = days[selIdx];
@@ -42,7 +40,6 @@ export default function App() {
     if (!sb) return showLogin('Configuration Supabase manquante (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).');
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return showLogin();
-    setUserId(session.user.id);
     try { setDb(await load()); }
     catch { showToast('Pas de connexion au serveur'); setTimeout(start, 5000); return; } // hors ligne : on réessaie
     setPhase('app');
@@ -117,24 +114,10 @@ export default function App() {
     setMenuOpen(false);
     if (a === 'csv') download(`pointage-semaine-${days[0].key}.csv`, weekCsv(db, days), 'text/csv;charset=utf-8');
     if (a === 'today') { setMonday(mondayOf(now)); setSelIdx(dayIndex(now)); }
-    if (a === 'logout') { await sb.auth.signOut(); setUserId(null); setDb(VIDE); showLogin(); }
+    if (a === 'logout') { await sb.auth.signOut(); setDb(VIDE); showLogin(); }
     if (a === 'backup') download(`pointage-sauvegarde-${todayKey}.json`, JSON.stringify(db, null, 1), 'application/json');
-    if (a === 'import') importRef.current.click();
     if (a === 'install' && installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null); }
   }
-  async function onImportFile(e) {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try {
-      const d = JSON.parse(await f.text());
-      const { people, marks } = importRows(d, () => crypto.randomUUID());
-      if (!confirm(`Remplacer les données actuelles par ce fichier (${d.people.length} personnes) ?`)) return;
-      await run(q.deleteAll(userId),
-                ...(people.length ? [q.insertPeople(people)] : []),
-                ...(marks.length ? [q.insertMarks(marks)] : []));
-      setDb(await load()); showToast('Données importées');
-    } catch { showToast('Fichier non reconnu'); }
-  }
-
   function onView(v) { setView(v); window.scrollTo(0, 0); }
 
   return <>
@@ -159,6 +142,5 @@ export default function App() {
     {editing !== false && <DialoguePersonne person={editing} onClose={onPersonClose} />}
     {menuOpen && <DialogueMenu canInstall={!!installPrompt} onClose={onMenuClose} />}
     <Toast toast={toast} />
-    <input type="file" ref={importRef} accept=".json,application/json" className="hidden" onChange={onImportFile} />
   </>;
 }

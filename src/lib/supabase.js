@@ -31,9 +31,6 @@ export const q = {
   // Les journées non payées suivent le nouveau salaire ; les journées payées gardent l'ancien.
   rateUnpaid: (pid, rate) => sb.from('journees').update({ salaire_journalier: rate }).eq('travailleur_id', pid).eq('paye', false),
   payDays: (pid, keys) => sb.from('journees').update({ paye: true }).eq('travailleur_id', pid).in('jour', keys).neq('statut', 'absent'),
-  deleteAll: userId => sb.from('travailleurs').delete().eq('user_id', userId),
-  insertPeople: rows => sb.from('travailleurs').insert(rows),
-  insertMarks: rows => sb.from('journees').insert(rows),
 };
 
 // Exécute des écritures dans l'ordre ; renvoie 'ok', 'auth' (session expirée) ou 'error'.

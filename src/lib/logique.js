@@ -1,4 +1,4 @@
-// Logique pure (sans React ni Supabase) : semaines, totaux, conversions, modifications des données.
+// Logique pure (sans React ni Supabase) : semaines, totaux, conversions, modifications des données, export CSV.
 //
 // Données en mémoire : { people:[{id,name,rate}], marks:{ "idPersonne|AAAA-MM-JJ": {s:"F"|"H"|"A", paid:bool, rate:number} } }
 // "rate" est copié dans chaque journée : changer un salaire ne modifie pas les journées déjà payées.
@@ -91,19 +91,7 @@ export function payDays(db, pid, keys) {
   return { ...db, marks };
 }
 
-// ---------- Import / export ----------
-// Fichier de sauvegarde → lignes à insérer. Les anciens identifiants ne sont pas forcément des UUID :
-// on en crée de nouveaux et on relie les journées. Lève une erreur si le fichier n'a pas la bonne forme.
-export function importRows(d, newId) {
-  if (!d || !Array.isArray(d.people) || !d.marks || typeof d.marks !== 'object') throw new Error('Fichier non reconnu');
-  const ids = {};
-  const people = d.people.map(p => (ids[p.id] = newId(), { id: ids[p.id], nom: String(p.name), salaire_journalier: Number(p.rate) || 0 }));
-  const marks = Object.entries(d.marks).filter(([k, m]) => ids[k.split('|')[0]] && TO_DB[m.s]).map(([k, m]) => {
-    const [pid, day] = k.split('|');
-    return { travailleur_id: ids[pid], jour: day, statut: TO_DB[m.s], paye: !!m.paid && m.s !== 'A', salaire_journalier: Number(m.rate) || 0 };
-  });
-  return { people, marks };
-}
+// ---------- Export ----------
 export function weekCsv(db, days) {
   const keys = days.map(x => x.key), q = v => `"${String(v).replace(/"/g, '""')}"`;
   const lines = [['Personne', 'Salaire/jour (MAD)', ...days.map(x => `${x.dow} ${x.key}`), 'Jours', 'Dû (MAD)', 'Payé (MAD)', 'Reste (MAD)'].join(';')];
