@@ -1,14 +1,15 @@
 // Pure logic (no React, no Supabase): weeks, totals, conversions, data changes, CSV export.
 //
-// In-memory data: { workers: [{id, name, rate}],
-//                   attendance: { "workerId|YYYY-MM-DD": {status: 'full'|'half'|'absent', paid: bool, rate: number} } }
+// In-memory data: { workers: [{id, name, rate}], projects: [{id, name}],
+//                   attendance: { "workerId|YYYY-MM-DD": {status: 'full'|'half'|'absent', paid: bool, rate: number, project: projectId} } }
 // "rate" is copied into each attendance day: changing a worker's rate does not change days already paid.
+// Projects: one day of one worker belongs to ONE project (a worker is not split across projects on the same day).
 // Every function that changes data returns new objects (no mutation), for React.
 
 export const STATUSES = ['full', 'half', 'absent'];
 export const DAY_VALUE = { full: 1, half: 0.5, absent: 0 };
 export const SHORT_LABEL = { full: 'C', half: '½', absent: 'A' }; // shown in the week strip (French UI)
-export const EMPTY = { workers: [], attendance: {} };
+export const EMPTY = { workers: [], projects: [], attendance: {} };
 
 const pad = n => String(n).padStart(2, '0');
 export const formatNumber = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR');
@@ -29,39 +30,52 @@ export function weekDays(monday) {
 
 // ---------- Totals ----------
 // keys: list of days to count, or null for all weeks.
-export function totals(attendance, workerId, keys) {
+// projectId: only the days of this project, or null/undefined for all projects.
+export function totals(attendance, workerId, keys, projectId) {
   let days = 0, owed = 0, paid = 0;
   for (const [k, e] of Object.entries(attendance)) {
     const [w, day] = k.split('|');
-    if (w !== workerId || (keys && !keys.includes(day))) continue;
+    if (w !== workerId || (keys && !keys.includes(day)) || (projectId && e.project !== projectId)) continue;
     const v = DAY_VALUE[e.status] || 0, amount = v * (e.rate || 0);
     days += v; owed += amount; if (e.paid) paid += amount;
   }
   return { days, owed, paid, remaining: owed - paid };
 }
-export function teamTotals(data) {
+export function teamTotals(data, projectId) {
   const all = { days: 0, owed: 0, paid: 0, remaining: 0 };
-  for (const w of data.workers) { const t = totals(data.attendance, w.id, null); for (const k in all) all[k] += t[k]; }
+  for (const w of data.workers) { const t = totals(data.attendance, w.id, null, projectId); for (const k in all) all[k] += t[k]; }
   return all;
 }
 
 // ---------- Database rows ↔ memory ----------
-export function fromRows(workerRows, attendanceRows) {
-  const data = { workers: workerRows.map(r => ({ id: r.id, name: r.name, rate: Number(r.daily_rate) })), attendance: {} };
+export function fromRows(workerRows, attendanceRows, projectRows = []) {
+  const data = { workers: workerRows.map(r => ({ id: r.id, name: r.name, rate: Number(r.daily_rate) })),
+                 projects: projectRows.map(r => ({ id: r.id, name: r.name })), attendance: {} };
   for (const r of attendanceRows) data.attendance[entryKey(r.worker_id, r.day)] =
-    { status: r.status, paid: r.paid, rate: Number(r.daily_rate) };
+    { status: r.status, paid: r.paid, rate: Number(r.daily_rate), project: r.project_id };
   return data;
 }
-export const attendanceRow = (workerId, day, e, now = new Date()) => ({ worker_id: workerId, day, status: e.status, paid: !!e.paid,
-                                                                       daily_rate: e.rate || 0, updated_at: now.toISOString() });
+export const attendanceRow = (workerId, day, e, now = new Date()) => ({ worker_id: workerId, day, project_id: e.project, status: e.status,
+                                                                       paid: !!e.paid, daily_rate: e.rate || 0, updated_at: now.toISOString() });
+
+// ---------- Projects ----------
+// Project in use: the wanted one if it still exists, otherwise the first one (null when there is none).
+export function currentProject(data, wantedId) {
+  const list = data.projects || [];
+  return (list.find(p => p.id === wantedId) || list[0] || null)?.id ?? null;
+}
+export const projectName = (data, id) => ((data.projects || []).find(p => p.id === id) || {}).name || '';
+export const addProject = (data, project) => ({ ...data, projects: [...(data.projects || []), project] });
 
 // ---------- Changes ----------
 // Tapping a status: tapping the same one again clears the day; switching to "absent" removes the payment.
-export function setStatus(data, worker, day, status) {
+// The day goes to projectId (the selected project): tapping a status on a day recorded under another
+// project moves it to the selected one (one project per worker per day) instead of clearing it.
+export function setStatus(data, worker, day, status, projectId) {
   const key = entryKey(worker.id, day), e = data.attendance[key], attendance = { ...data.attendance };
-  if (e && e.status === status) delete attendance[key];
-  else if (e) attendance[key] = { ...e, status, paid: status === 'absent' ? false : e.paid };
-  else attendance[key] = { status, paid: false, rate: worker.rate || 0 };
+  if (e && e.status === status && e.project === projectId) delete attendance[key];
+  else if (e) attendance[key] = { ...e, status, paid: status === 'absent' ? false : e.paid, project: projectId };
+  else attendance[key] = { status, paid: false, rate: worker.rate || 0, project: projectId };
   return { ...data, attendance };
 }
 // Toggle paid / unpaid (not possible for an absence or an empty day); returns null when there is nothing to do.
@@ -73,7 +87,7 @@ export function togglePaid(data, workerId, day) {
 export const addWorker = (data, worker) => ({ ...data, workers: [...data.workers, worker] });
 export function removeWorker(data, workerId) {
   const attendance = Object.fromEntries(Object.entries(data.attendance).filter(([k]) => !k.startsWith(workerId + '|')));
-  return { workers: data.workers.filter(w => w.id !== workerId), attendance };
+  return { ...data, workers: data.workers.filter(w => w.id !== workerId), attendance };
 }
 // Name and rate; unpaid days follow the new rate, paid days keep the old one.
 export function updateWorker(data, workerId, name, rate) {
@@ -82,7 +96,7 @@ export function updateWorker(data, workerId, name, rate) {
   let attendance = data.attendance;
   if (rate !== (w.rate || 0)) attendance = Object.fromEntries(Object.entries(data.attendance).map(([k, e]) =>
     [k, k.startsWith(workerId + '|') && !e.paid ? { ...e, rate } : e]));
-  return { workers: data.workers.map(x => x.id === workerId ? updated : x), attendance };
+  return { ...data, workers: data.workers.map(x => x.id === workerId ? updated : x), attendance };
 }
 // Mark as paid every worked day among the given days.
 export function payDays(data, workerId, keys) {
@@ -93,13 +107,17 @@ export function payDays(data, workerId, keys) {
 
 // ---------- Export ----------
 // Column headers and cell text are in French: the file is read by the user.
+// With several projects, each cell also names the day's project (e.g. "C payé · Villa").
 export function weekCsv(data, days) {
+  const several = (data.projects || []).length > 1;
   const keys = days.map(x => x.key), q = v => `"${String(v).replace(/"/g, '""')}"`;
   const lines = [['Personne', 'Salaire/jour (MAD)', ...days.map(x => `${x.weekday} ${x.key}`), 'Jours', 'Dû (MAD)', 'Payé (MAD)', 'Reste (MAD)'].join(';')];
   for (const w of data.workers) {
     const t = totals(data.attendance, w.id, keys);
     lines.push([q(w.name), formatNumber(w.rate || 0), ...days.map(x => { const e = data.attendance[entryKey(w.id, x.key)];
-      return e ? SHORT_LABEL[e.status] + (e.paid ? ' payé' : '') : ''; }), formatNumber(t.days), formatNumber(t.owed), formatNumber(t.paid), formatNumber(t.remaining)].join(';'));
+      if (!e) return '';
+      const cell = SHORT_LABEL[e.status] + (e.paid ? ' payé' : '');
+      return several ? q(cell + ' · ' + projectName(data, e.project)) : cell; }), formatNumber(t.days), formatNumber(t.owed), formatNumber(t.paid), formatNumber(t.remaining)].join(';'));
   }
   return '﻿' + lines.join('\r\n');
 }

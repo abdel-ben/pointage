@@ -67,6 +67,8 @@ create or replace function public.log_attendance_changes() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   wname text;
+  project_name text;
+  old_project_name text;
   changes text[] := '{}';
 begin
   if tg_op = 'DELETE' then
@@ -80,21 +82,28 @@ begin
   end if;
 
   select w.name into wname from public.workers w where w.id = new.worker_id;
+  select p.name into project_name from public.projects p where p.id = new.project_id;
 
   if tg_op = 'INSERT' then
     insert into public.history (user_id, entity, action, worker_id, worker_name, day, detail)
     values (new.user_id, 'attendance', 'insert', new.worker_id, wname, new.day,
-            public.status_label(new.status) || case when new.paid then ', payé' else '' end);
+            public.status_label(new.status) || case when new.paid then ', payé' else '' end
+            || coalesce(' · ' || project_name, ''));
     return new;
   end if;
 
-  -- UPDATE: only status and payment are logged
+  -- UPDATE: only status, payment and project are logged
   -- (the day's rate follows the worker's rate change, which is logged separately).
   if new.status is distinct from old.status then
     changes := changes || (public.status_label(old.status) || ' → ' || public.status_label(new.status));
   end if;
   if new.paid is distinct from old.paid then
     changes := changes || (case when new.paid then 'marqué payé' else 'marqué non payé' end);
+  end if;
+  -- Day moved to another project (old value null = the projects migration attaching existing days: not logged)
+  if old.project_id is not null and new.project_id is distinct from old.project_id then
+    select p.name into old_project_name from public.projects p where p.id = old.project_id;
+    changes := changes || ('projet « ' || coalesce(old_project_name, '?') || ' » → « ' || coalesce(project_name, '?') || ' »');
   end if;
   if array_length(changes, 1) > 0 then
     insert into public.history (user_id, entity, action, worker_id, worker_name, day, detail)

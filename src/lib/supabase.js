@@ -1,5 +1,6 @@
 // Supabase: sign-in and online data.
-// Tables: workers (id, name, daily_rate) and attendance (worker_id, day, status, paid, daily_rate); history is read-only.
+// Tables: workers (id, name, daily_rate), projects (id, name) and
+// attendance (worker_id, day, project_id, status, paid, daily_rate); history is read-only.
 // The URL and publishable key come from environment variables at build time
 // (.env.local locally, GitHub repository variables online).
 import { createClient } from '@supabase/supabase-js';
@@ -9,12 +10,13 @@ const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABA
 export const sb = url && key ? createClient(url, key) : null;
 
 export async function load() {
-  const [w, a] = await Promise.all([
+  const [w, a, p] = await Promise.all([
     sb.from('workers').select('id, name, daily_rate').order('created_at'),
-    sb.from('attendance').select('worker_id, day, status, paid, daily_rate'),
+    sb.from('attendance').select('worker_id, day, project_id, status, paid, daily_rate'),
+    sb.from('projects').select('id, name').order('created_at'),
   ]);
-  if (w.error || a.error) throw (w.error || a.error);
-  return fromRows(w.data, a.data);
+  if (w.error || a.error || p.error) throw (w.error || a.error || p.error);
+  return fromRows(w.data, a.data, p.data);
 }
 
 // Write queries (pass them to run(), which executes them in order).
@@ -25,6 +27,7 @@ export const queries = {
       ? sb.from('attendance').upsert(attendanceRow(workerId, day, e), { onConflict: 'worker_id,day' })
       : sb.from('attendance').delete().eq('worker_id', workerId).eq('day', day);
   },
+  insertProject: p => sb.from('projects').insert({ id: p.id, name: p.name }),
   insertWorker: w => sb.from('workers').upsert({ id: w.id, name: w.name, daily_rate: w.rate || 0 }),
   updateWorker: w => sb.from('workers').update({ name: w.name, daily_rate: w.rate || 0 }).eq('id', w.id),
   deleteWorker: workerId => sb.from('workers').delete().eq('id', workerId), // attendance follows (on delete cascade)

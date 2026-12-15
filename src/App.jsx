@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sb, load, queries, runQueries } from './lib/supabase.js';
 import { EMPTY, dateKey, entryKey, mondayOf, dayIndex, addDays, weekDays, setStatus, togglePaid, addWorker, removeWorker,
-         updateWorker, payDays, weekCsv } from './lib/logic.js';
+         updateWorker, payDays, weekCsv, currentProject, addProject } from './lib/logic.js';
 import Login from './components/Login.jsx';
 import Header from './components/Header.jsx';
 import DayView from './components/DayView.jsx';
@@ -9,9 +9,15 @@ import TotalsView from './components/TotalsView.jsx';
 import HistoryView from './components/HistoryView.jsx';
 import WorkerDialog from './components/WorkerDialog.jsx';
 import MenuDialog from './components/MenuDialog.jsx';
+import ProjectDialog from './components/ProjectDialog.jsx';
 import { Toast, useToast } from './components/Toast.jsx';
 
 const now = new Date(), todayKey = dateKey(now);
+
+// Selected project, remembered on this phone only (convenience: if storage is lost, the first project is used)
+const PROJECT_KEY = 'pointage.project';
+const readProject = () => { try { return localStorage.getItem(PROJECT_KEY) || ''; } catch { return ''; } };
+const saveProject = id => { try { localStorage.setItem(PROJECT_KEY, id); } catch { /* ignored */ } };
 
 function download(name, text, type) {
   const a = document.createElement('a');
@@ -28,11 +34,14 @@ export default function App() {
   const [historyWorkerId, setHistoryWorkerId] = useState('');  // history filter (kept between visits)
   const [editing, setEditing] = useState(false);       // false = closed, null = new worker, otherwise the worker
   const [menuOpen, setMenuOpen] = useState(false);
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false);
+  const [wantedProject, setWantedProject] = useState(readProject);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [toast, showToast] = useToast();
 
   const days = useMemo(() => weekDays(monday), [monday]);
   const selected = days[selectedIndex];
+  const project = currentProject(data, wantedProject);
 
   const showLogin = useCallback(msg => { setLoginError(msg || ''); setPhase('login'); }, []);
 
@@ -68,7 +77,8 @@ export default function App() {
 
   // ---------- Attendance entry ----------
   function onSetStatus(worker, status) {
-    const next = setStatus(data, worker, selected.key, status);
+    if (!project) { showToast('Créez d\'abord un projet'); setProjectDialogOpen(true); return; }
+    const next = setStatus(data, worker, selected.key, status, project);
     setData(next);
     if (navigator.vibrate) navigator.vibrate(15);
     run(queries.saveAttendance(next, worker.id, selected.key));
@@ -79,6 +89,16 @@ export default function App() {
     setData(next);
     showToast(next.attendance[entryKey(worker.id, selected.key)].paid ? 'Journée payée' : 'Journée non payée');
     run(queries.saveAttendance(next, worker.id, selected.key));
+  }
+
+  // ---------- Projects ----------
+  function onProject(id) { setWantedProject(id); saveProject(id); }
+  function onProjectDialogClose(action, name) {
+    setProjectDialogOpen(false);
+    if (action !== 'save' || !name) return;
+    const created = { id: crypto.randomUUID(), name };
+    setData(addProject(data, created)); onProject(created.id); run(queries.insertProject(created));
+    showToast('Projet créé');
   }
 
   // ---------- Worker dialog ----------
@@ -124,9 +144,10 @@ export default function App() {
     {phase === 'login' && <Login error={loginError} onLoggedIn={start} />}
     {phase === 'app' && <div id="app">
       <Header days={days} selectedIndex={selectedIndex} todayKey={todayKey} showDays={view === 'day'} showWeek={view !== 'history'}
-              onShift={n => setMonday(addDays(monday, n))} onSelect={setSelectedIndex} onMenu={() => setMenuOpen(true)} />
+              onShift={n => setMonday(addDays(monday, n))} onSelect={setSelectedIndex} onMenu={() => setMenuOpen(true)}
+              projects={data.projects} project={project} onProject={onProject} onNewProject={() => setProjectDialogOpen(true)} />
       <main>
-        {view === 'day' && <DayView data={data} days={days} selectedIndex={selectedIndex} onSetStatus={onSetStatus}
+        {view === 'day' && <DayView data={data} project={project} days={days} selectedIndex={selectedIndex} onSetStatus={onSetStatus}
                                     onTogglePaid={onTogglePaid} onEdit={w => setEditing(w)} onSelect={setSelectedIndex} />}
         {view === 'totals' && <TotalsView data={data} />}
         {view === 'history' && <HistoryView workers={data.workers} todayKey={todayKey} onWorkerId={setHistoryWorkerId}
@@ -140,6 +161,7 @@ export default function App() {
       </nav>
     </div>}
     {editing !== false && <WorkerDialog worker={editing} onClose={onWorkerDialogClose} />}
+    {projectDialogOpen && <ProjectDialog first={!data.projects.length} onClose={onProjectDialogClose} />}
     {menuOpen && <MenuDialog canInstall={!!installPrompt} onClose={onMenuClose} />}
     <Toast toast={toast} />
   </>;

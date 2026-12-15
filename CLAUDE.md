@@ -23,12 +23,14 @@ React 19 + Vite, in **JavaScript** (no TypeScript), plain CSS (no styling framew
 - `.github/workflows/pages.yml`: on push to `main`: `npm ci`, `npm test`, `npm run build`, publish `dist/` to GitHub Pages (`base: './'`).
 - `.github/workflows/checks.yml`: on every pull request to `main`: `npm test` then `npm run build` (nothing published).
 - Supabase: email/password sign-in (sign-ups disabled) and Postgres.
-  - `sql/schema.sql`: reference schema (tables `workers`, `attendance`, view `worker_totals`, RLS by `user_id`). Idempotent.
+  - `sql/schema.sql`: reference schema (tables `workers`, `projects`, `attendance`, view `worker_totals`, RLS by `user_id`). Idempotent.
   - `sql/history.sql`: `history` table filled by triggers (the app only reads it, Historique tab). Idempotent.
   - `sql/migrations/`: one-time scripts for the live database, named `YYYY-MM-DD-description.sql`. Any schema change updates `schema.sql`/`history.sql` **and** gets a migration; the migration must be run in Supabase right before the matching PR is merged.
 
 ## In-memory model
-- `data.workers = [{id, name, rate}]`, `data.attendance["workerId|YYYY-MM-DD"] = {status: 'full'|'half'|'absent', paid, rate}` — same status values as the database.
+- `data.workers = [{id, name, rate}]`, `data.projects = [{id, name}]`,
+  `data.attendance["workerId|YYYY-MM-DD"] = {status: 'full'|'half'|'absent', paid, rate, project}` — same status values as the database.
+- A worker has **one attendance day per day, hence one project per day**; new days go to the project selected in the header (remembered on the phone).
 - Each attendance day keeps its own `rate`: a rate change only applies to **unpaid** days.
 - An absent day cannot be paid (also a database constraint).
 - Week = Monday → Sunday (`mondayOf`).

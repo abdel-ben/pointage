@@ -6,6 +6,7 @@ The app's interface is in French.
 
 ## What it does
 - One week at a time. For each worker and each day: **Journée** (full day), **½ journée** (half day) or **Absent**.
+- **Projects** (building sites): pick the current project in the header or create one; each worker's day belongs to one project. Totals can be filtered by project.
 - A daily rate per worker. A half day counts for half.
 - Each day can be marked **paid**, or the whole week at once from the worker's dialog.
 - Totals per worker: owed, paid, remaining (this week and all weeks).
@@ -18,7 +19,7 @@ The app's interface is in French.
 ### 1. Supabase
 1. Create an account and a project on https://supabase.com (free tier).
 2. **SQL Editor**: paste `sql/schema.sql`, then **Run**.
-   It creates two related tables, `workers` (name, daily rate) and `attendance` (worker, day, status full / half / absent, paid, rate of the day), plus a `worker_totals` view (days, owed, paid). Each user only sees their own rows.
+   It creates three related tables, `workers` (name, daily rate), `projects` (building sites) and `attendance` (worker, project, day, status full / half / absent, paid, rate of the day), plus a `worker_totals` view (days, owed, paid). Each user only sees their own rows.
    Then paste `sql/history.sql` and **Run**: the database itself logs every insert, update or delete of a worker or an attendance day (`history` table, read-only for the app).
 3. **Authentication > Users > Add user**: create your account (email + password), ticking "Auto confirm".
 4. **Authentication > Sign In / Providers**: turn off "Allow new users to sign up", so nobody else can create an account.

@@ -15,6 +15,7 @@ Priorities: **P1** risk of losing or corrupting data · **P2** comfort / quality
 - [ ] (to be filled in with Abdel: needs on the building site)
 
 ## Done
+- [x] Projects (building sites): `projects` table, every attendance day belongs to one project (one project per worker per day), project picker and creation in the header, totals filterable by project, project in the CSV; `sql/migrations/2026-12-15-projects.sql` for the live database.
 - [x] Everything in the repository renamed and translated to English (files, code, database, docs); the interface stays in French.
 - [x] File import removed (it replaced all data without a transaction); the JSON backup stays.
 - [x] Rewritten in React (Vite, JavaScript), strict parity; pure logic in `src/lib/logic.js`, tested with Vitest.

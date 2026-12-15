@@ -1,19 +1,21 @@
-import { SHORT_LABEL, entryKey, totals } from '../lib/logic.js';
+import { SHORT_LABEL, entryKey, totals, projectName } from '../lib/logic.js';
 import { Mad, Totals } from './Amount.jsx';
 
 const CHOICES = [['full', 'Journée'], ['half', '½ journée'], ['absent', 'Absent']];
 
-function WorkerCard({ worker, data, days, selectedIndex, onSetStatus, onTogglePaid, onEdit, onSelect }) {
+function WorkerCard({ worker, data, project, days, selectedIndex, onSetStatus, onTogglePaid, onEdit, onSelect }) {
   const e = data.attendance[entryKey(worker.id, days[selectedIndex].key)], status = e ? e.status : '';
+  const elsewhere = e && e.project !== project;   // day recorded under another project
   const canPay = e && e.status !== 'absent';
   return <div className="card">
     <div className="head">
       <div className="who"><b>{worker.name}</b><small><Mad n={worker.rate || 0} /> / jour</small></div>
       <button className="edit" onClick={() => onEdit(worker)}>Modifier</button>
     </div>
+    {elsewhere && <div className="elsewhere">Ce jour : projet « {projectName(data, e.project) || '?'} » · toucher un choix le passe sur ce projet</div>}
     <div className="choices">
       {CHOICES.map(([value, label]) =>
-        <button key={value} data-status={value} className={status === value ? 'on' : ''} onClick={() => onSetStatus(worker, value)}>{label}</button>)}
+        <button key={value} data-status={value} className={status === value ? (elsewhere ? 'on other' : 'on') : ''} onClick={() => onSetStatus(worker, value)}>{label}</button>)}
     </div>
     <button className={`paybtn ${e && e.paid ? 'on' : ''}`} disabled={!canPay} onClick={() => onTogglePaid(worker)}>
       {e && e.paid ? '✓ Journée payée' : 'Non payée · toucher pour marquer payée'}</button>
