@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sb, load, queries, runQueries } from './lib/supabase.js';
 import { EMPTY, dateKey, entryKey, mondayOf, dayIndex, addDays, weekDays, setStatus, togglePaid, addWorker, removeWorker,
-         updateWorker, payDays, weekCsv, findProject, addProject, projectWorkers, attachWorker, detachWorker } from './lib/logic.js';
+         updateWorker, payDays, weekCsv, findProject, addProject, projectWorkers, attachWorker, detachWorker,
+         historyProjectFilter } from './lib/logic.js';
 import Login from './components/Login.jsx';
 import Header from './components/Header.jsx';
 import DayView from './components/DayView.jsx';
@@ -40,7 +41,8 @@ export default function App() {
   const selected = days[selectedIndex];
   const project = findProject(data, projectId);       // null if none open (or it disappeared after a reload)
   const workers = project ? projectWorkers(data, project.id) : [];
-  const shownView = view === 'day' && !project ? 'projects' : view;
+  // Pointage, Totaux and Historique all show the open project: without one, back to the home page
+  const shownView = view !== 'projects' && !project ? 'projects' : view;
 
   const showLogin = useCallback(msg => { setLoginError(msg || ''); setPhase('login'); }, []);
 
@@ -150,23 +152,24 @@ export default function App() {
   return <>
     {phase === 'login' && <Login error={loginError} onLoggedIn={start} />}
     {phase === 'app' && <div id="app">
-      <Header title={shownView === 'day' ? project.name : 'Pointage chantier'} days={days} selectedIndex={selectedIndex} todayKey={todayKey} showDays={shownView === 'day'} showWeek={shownView === 'day' || shownView === 'totals'}
+      <Header title={shownView === 'projects' ? 'Pointage chantier' : project.name} days={days} selectedIndex={selectedIndex} todayKey={todayKey} showDays={shownView === 'day'} showWeek={shownView === 'day' || shownView === 'totals'}
               onShift={n => setMonday(addDays(monday, n))} onSelect={setSelectedIndex} onMenu={() => setMenuOpen(true)} />
       <main>
         {shownView === 'projects' && <ProjectsView data={data} todayKey={todayKey} onOpen={openProject} />}
         {shownView === 'day' && <DayView data={data} workers={workers} project={project.id} days={days} selectedIndex={selectedIndex} onSetStatus={onSetStatus}
                                     onTogglePaid={onTogglePaid} onEdit={w => setEditing(w)} onSelect={setSelectedIndex} />}
-        {shownView === 'totals' && <TotalsView data={data} initialProject={projectId} />}
-        {shownView === 'history' && <HistoryView workers={data.workers} todayKey={todayKey} onWorkerId={setHistoryWorkerId}
-                                            workerId={data.workers.some(w => w.id === historyWorkerId) ? historyWorkerId : ''} />}
+        {shownView === 'totals' && <TotalsView data={data} projectId={project.id} />}
+        {shownView === 'history' && <HistoryView workers={workers} todayKey={todayKey} onWorkerId={setHistoryWorkerId}
+                                            projectFilter={historyProjectFilter(data, project.id)}
+                                            workerId={workers.some(w => w.id === historyWorkerId) ? historyWorkerId : ''} />}
       </main>
       {shownView === 'projects' && <button className="fab" aria-label="Nouveau projet" onClick={() => setProjectDialogOpen(true)}>+</button>}
       {shownView === 'day' && <button className="fab" aria-label="Ajouter une personne" onClick={() => setEditing(null)}>+</button>}
       <nav>
         <button className={shownView === 'projects' ? 'sel' : ''} onClick={() => onView('projects')}><span>🏗️</span>Projets</button>
         <button className={shownView === 'day' ? 'sel' : ''} disabled={!project} onClick={() => onView('day')}><span>📋</span>Pointage</button>
-        <button className={shownView === 'totals' ? 'sel' : ''} onClick={() => onView('totals')}><span>💰</span>Totaux</button>
-        <button className={shownView === 'history' ? 'sel' : ''} onClick={() => onView('history')}><span>🕘</span>Historique</button>
+        <button className={shownView === 'totals' ? 'sel' : ''} disabled={!project} onClick={() => onView('totals')}><span>💰</span>Totaux</button>
+        <button className={shownView === 'history' ? 'sel' : ''} disabled={!project} onClick={() => onView('history')}><span>🕘</span>Historique</button>
       </nav>
     </div>}
     {/* key: a fresh dialog for each worker, so a late close event can never apply to another worker */}

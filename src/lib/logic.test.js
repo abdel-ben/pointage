@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { dateKey, mondayOf, weekDays, totals, teamTotals, fromRows, attendanceRow, setStatus, togglePaid,
-         isWorked, removeWorker, updateWorker, payDays, weekCsv, historyGroups, projectName, addProject, projectWorkers, attachWorker, detachWorker, projectSummary } from './logic.js';
+         isWorked, removeWorker, updateWorker, payDays, weekCsv, historyGroups, projectName, addProject, projectWorkers, attachWorker, detachWorker, projectSummary,
+         totalsWorkers, historyProjectFilter } from './logic.js';
 
 const ali = { id: 'a', name: 'Ali', rate: 200 };
 const said = { id: 's', name: 'Saïd', rate: 150 };
@@ -200,5 +201,22 @@ describe('history', () => {
     expect(g[1].label).toBe('dimanche 13 décembre 2026');
     expect(g[0].items[0]).toMatchObject({ time: '09:05', what: 'Pointage du lun. 14 déc.' });
     expect(g[0].items[1].what).toBe('Personne');
+  });
+});
+
+describe('project views', () => {
+  it('totals workers: the team, plus detached workers who still have days on the project', () => {
+    const data = twoProjects();
+    expect(totalsWorkers(data, 'v')).toEqual([ali, said]);
+    expect(totalsWorkers(data, 's2')).toEqual([ali]);                         // not attached, but has a day there
+    expect(totalsWorkers(detachWorker(data, 'v', 's'), 'v')).toEqual([ali, said]); // detached, days kept
+    expect(totalsWorkers(attachWorker(data, 's2', 's'), 's2')).toEqual([ali, said]); // workers' order
+    expect(totalsWorkers(data, 'unknown')).toEqual([]);
+  });
+  it('history filter: project rows, days moved away, project-less rows of the team', () => {
+    const data = twoProjects();
+    expect(historyProjectFilter(data, 'v')).toBe('project_id.eq.v,old_project_id.eq.v,and(project_id.is.null,worker_id.in.(a,s))');
+    expect(historyProjectFilter(data, 's2')).toBe('project_id.eq.s2,old_project_id.eq.s2'); // empty team
+    expect(historyProjectFilter(data, 'unknown')).toBe(null);
   });
 });

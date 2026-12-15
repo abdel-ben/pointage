@@ -16,8 +16,14 @@ create table if not exists public.history (
   worker_id   uuid,          -- no foreign key: the row stays when the worker is deleted
   worker_name text,          -- name at the time of the action
   day         date,          -- attendance day concerned (empty for a worker)
+  project_id  uuid,          -- project concerned: the day's project, or the project a worker is attached to / detached from
+                             -- (empty for a worker card change); no foreign key, like worker_id
+  old_project_id uuid,       -- attendance day moved to another project: the project it left
   detail      text not null  -- readable French sentence, e.g. « Journée → ½ journée »
 );
+-- Older databases (see sql/migrations/2026-12-15-history-projects.sql)
+alter table public.history add column if not exists project_id uuid;
+alter table public.history add column if not exists old_project_id uuid;
 create index if not exists history_user_at_idx on public.history (user_id, at desc);
 
 -- Readable (French) labels for the app
@@ -75,8 +81,8 @@ begin
   select p.name into pname from public.projects p where p.id = r.project_id;
   -- Worker or project being deleted: their links go with them, nothing to add
   if wname is null or pname is null then return r; end if;
-  insert into public.history (user_id, entity, action, worker_id, worker_name, detail)
-  values (r.user_id, 'worker', 'update', r.worker_id, wname,
+  insert into public.history (user_id, entity, action, worker_id, worker_name, project_id, detail)
+  values (r.user_id, 'worker', 'update', r.worker_id, wname, r.project_id,
           case when tg_op = 'DELETE' then 'Retiré du projet « ' else 'Ajouté au projet « ' end || pname || ' »');
   return r;
 end $$;
@@ -92,14 +98,15 @@ declare
   wname text;
   project_name text;
   old_project_name text;
+  moved_from uuid;
   changes text[] := '{}';
 begin
   if tg_op = 'DELETE' then
     select w.name into wname from public.workers w where w.id = old.worker_id;
     -- Worker already deleted: their days go with them, one row is enough (see above)
     if wname is null then return old; end if;
-    insert into public.history (user_id, entity, action, worker_id, worker_name, day, detail)
-    values (old.user_id, 'attendance', 'delete', old.worker_id, wname, old.day,
+    insert into public.history (user_id, entity, action, worker_id, worker_name, day, project_id, detail)
+    values (old.user_id, 'attendance', 'delete', old.worker_id, wname, old.day, old.project_id,
             'Pointage effacé (était ' || public.status_label(old.status) || case when old.paid then ', payé' else '' end || ')');
     return old;
   end if;
@@ -108,8 +115,8 @@ begin
   select p.name into project_name from public.projects p where p.id = new.project_id;
 
   if tg_op = 'INSERT' then
-    insert into public.history (user_id, entity, action, worker_id, worker_name, day, detail)
-    values (new.user_id, 'attendance', 'insert', new.worker_id, wname, new.day,
+    insert into public.history (user_id, entity, action, worker_id, worker_name, day, project_id, detail)
+    values (new.user_id, 'attendance', 'insert', new.worker_id, wname, new.day, new.project_id,
             public.status_label(new.status) || case when new.paid then ', payé' else '' end
             || coalesce(' · ' || project_name, ''));
     return new;
@@ -125,12 +132,14 @@ begin
   end if;
   -- Day moved to another project (old value null = the projects migration attaching existing days: not logged)
   if old.project_id is not null and new.project_id is distinct from old.project_id then
+    moved_from := old.project_id;
     select p.name into old_project_name from public.projects p where p.id = old.project_id;
     changes := changes || ('projet « ' || coalesce(old_project_name, '?') || ' » → « ' || coalesce(project_name, '?') || ' »');
   end if;
   if array_length(changes, 1) > 0 then
-    insert into public.history (user_id, entity, action, worker_id, worker_name, day, detail)
-    values (new.user_id, 'attendance', 'update', new.worker_id, wname, new.day, array_to_string(changes, ', '));
+    insert into public.history (user_id, entity, action, worker_id, worker_name, day, project_id, old_project_id, detail)
+    values (new.user_id, 'attendance', 'update', new.worker_id, wname, new.day, new.project_id, moved_from,
+            array_to_string(changes, ', '));
   end if;
   return new;
 end $$;

@@ -31,6 +31,7 @@ React 19 + Vite, in **JavaScript** (no TypeScript), plain CSS (no styling framew
 - `data.workers = [{id, name, rate}]`, `data.projects = [{id, name, workerIds}]` (workers attached to the project),
   `data.attendance["workerId|YYYY-MM-DD"] = {status: 'full'|'half'|'absent'|'off', paid, rate, project}` — same status values as the database.
 - Home page = list of projects; opening a project shows its workers' attendance, and new days go to that project.
+  Totaux and Historique also show the open project only (`totalsWorkers`, `historyProjectFilter`); without an open project, all three tabs are disabled.
 - A worker can be attached to **several projects**, but has **one attendance day per day, hence one project per day**.
   Detaching a worker from a project keeps the days already recorded there.
 - Each attendance day keeps its own `rate`: a rate change only applies to **unpaid** days.

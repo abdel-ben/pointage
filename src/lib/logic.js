@@ -161,3 +161,23 @@ export function historyGroups(rows, todayKey) {
   }
   return groups;
 }
+
+// ---------- Project views (Totaux, Historique follow the open project, like Pointage) ----------
+// Workers shown in the totals of a project: its team, plus workers detached from it who still have days
+// there (so an amount still owed is never hidden), in the workers' order.
+export function totalsWorkers(data, projectId) {
+  const p = findProject(data, projectId);
+  if (!p) return [];
+  const withDays = new Set(Object.entries(data.attendance).filter(([, e]) => e.project === projectId).map(([k]) => k.split('|')[0]));
+  return data.workers.filter(w => p.workerIds.includes(w.id) || withDays.has(w.id));
+}
+// History rows of a project, as a PostgREST "or" filter on the history table:
+// rows of the project (its attendance days, workers attached to / detached from it), a day moved away from it,
+// and rows without a project (worker card changes, rows the migration could not attach) of its current team.
+export function historyProjectFilter(data, projectId) {
+  const p = findProject(data, projectId);
+  if (!p) return null;
+  const parts = [`project_id.eq.${p.id}`, `old_project_id.eq.${p.id}`];
+  if (p.workerIds.length) parts.push(`and(project_id.is.null,worker_id.in.(${p.workerIds.join(',')}))`);
+  return parts.join(',');
+}
