@@ -197,15 +197,43 @@ const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase
   ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
 let userId = null;
 
-let saveTimer;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try {
-      const { error } = await sb.from('pointage').upsert({ user_id: userId, data: db, updated_at: new Date().toISOString() });
-      if (error) { if (error.code === 'PGRST301' || /JWT/i.test(error.message)) showLogin(); toast('Erreur d\'enregistrement'); }
-    } catch { toast('Pas de connexion : non enregistré'); }
-  }, 300);
+// Tables : travailleurs (id, nom, salaire_journalier) et journees (travailleur_id, jour, statut, paye, salaire_journalier).
+// En mémoire, on garde la même forme qu'avant pour l'affichage : db.people et db.marks["idTravailleur|AAAA-MM-JJ"].
+const TO_DB = { F:'complet', H:'demi', A:'absent' }, FROM_DB = { complet:'F', demi:'H', absent:'A' };
+const newId = () => crypto.randomUUID();
+
+// Exécute une écriture ; en cas d'échec, prévient et recharge depuis la base pour rester juste.
+async function run(...queries) {
+  try {
+    for (const q of queries) {
+      const { error } = await q;
+      if (error) throw error;
+    }
+  } catch (err) {
+    if (err && (err.code === 'PGRST301' || /JWT/i.test(err.message || ''))) return showLogin();
+    toast(navigator.onLine === false ? 'Pas de connexion : non enregistré' : 'Erreur d\'enregistrement');
+    await load(); render();
+  }
+}
+const markRow = (pid, day, m) => ({ travailleur_id: pid, jour: day, statut: TO_DB[m.s], paye: !!m.paid,
+                                     salaire_journalier: m.rate || 0, modifie_le: new Date().toISOString() });
+function saveMark(pid, day) {
+  const m = db.marks[pid + '|' + day];
+  return run(m
+    ? sb.from('journees').upsert(markRow(pid, day, m), { onConflict: 'travailleur_id,jour' })
+    : sb.from('journees').delete().eq('travailleur_id', pid).eq('jour', day));
+}
+const savePerson = p => run(sb.from('travailleurs').upsert({ id: p.id, nom: p.name, salaire_journalier: p.rate || 0 }));
+
+async function load() {
+  const [t, j] = await Promise.all([
+    sb.from('travailleurs').select('id, nom, salaire_journalier').order('cree_le'),
+    sb.from('journees').select('travailleur_id, jour, statut, paye, salaire_journalier'),
+  ]);
+  if (t.error || j.error) throw (t.error || j.error);
+  db = { people: t.data.map(r => ({ id: r.id, name: r.nom, rate: Number(r.salaire_journalier) })), marks: {} };
+  for (const r of j.data) db.marks[r.travailleur_id + '|' + r.jour] =
+    { s: FROM_DB[r.statut], paid: r.paye, rate: Number(r.salaire_journalier) };
 }
 function showLogin() { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); }
 async function start() {
@@ -213,9 +241,8 @@ async function start() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return showLogin();
   userId = session.user.id;
-  const { data, error } = await sb.from('pointage').select('data').eq('user_id', userId).maybeSingle();
-  if (error) { toast('Pas de connexion au serveur'); setTimeout(start, 5000); return; } // hors ligne : on réessaie
-  db = data && data.data && Array.isArray(data.data.people) ? data.data : { people: [], marks: {} };
+  try { await load(); }
+  catch { toast('Pas de connexion au serveur'); setTimeout(start, 5000); return; } // hors ligne : on réessaie
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   render();
 }
@@ -313,6 +340,7 @@ $('vJour').addEventListener('click', e => {
   const choice = e.target.closest('.choices button');
   const stripBtn = e.target.closest('.strip button');
   const act = e.target.closest('[data-act]');
+  const day = days()[selIdx].key;
   if (choice) {
     const s = choice.dataset.s;
     if (m && m.s === s) delete db.marks[key];          // retoucher = effacer
@@ -325,9 +353,9 @@ $('vJour').addEventListener('click', e => {
   } else if (act && act.dataset.act === 'edit') {
     return openPerson(p);
   } else if (stripBtn) {
-    selIdx = +stripBtn.dataset.i;
+    selIdx = +stripBtn.dataset.i; return render();
   } else return;
-  save(); render();
+  render(); saveMark(p.id, day);
 });
 
 document.querySelector('nav').addEventListener('click', e => {
@@ -355,25 +383,34 @@ $('dlgPerson').addEventListener('close', () => {
   const name = $('pName').value.trim(), rate = Number($('pRate').value) || 0;
   if (!p) {
     if (!name) return;
-    db.people.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, rate });
-    toast('Personne ajoutée');
+    const np = { id: newId(), name, rate };
+    db.people.push(np); render(); savePerson(np);
+    toast('Personne ajoutée'); return;
   } else if (action === 'del') {
     if (!confirm(`Supprimer ${p.name} et toutes ses journées ?`)) return;
     db.people = db.people.filter(x => x !== p);
     Object.keys(db.marks).forEach(k => k.startsWith(p.id + '|') && delete db.marks[k]);
+    render(); run(sb.from('travailleurs').delete().eq('id', p.id)); // les journées suivent (on delete cascade)
+    return;
   } else {
+    const writes = [];
     if (name) p.name = name;
     if (rate !== (p.rate || 0)) {
       p.rate = rate;
       // Les journées non payées suivent le nouveau salaire ; les journées payées gardent l'ancien.
       Object.entries(db.marks).forEach(([k, m]) => { if (k.startsWith(p.id + '|') && !m.paid) m.rate = rate; });
+      writes.push(sb.from('journees').update({ salaire_journalier: rate }).eq('travailleur_id', p.id).eq('paye', false));
     }
+    writes.unshift(sb.from('travailleurs').update({ nom: p.name, salaire_journalier: p.rate || 0 }).eq('id', p.id));
     if (action === 'paywk') {
-      days().forEach(x => { const m = db.marks[p.id + '|' + x.key]; if (m && m.s !== 'A') m.paid = true; });
+      const keys = days().map(x => x.key);
+      keys.forEach(k => { const m = db.marks[p.id + '|' + k]; if (m && m.s !== 'A') m.paid = true; });
+      writes.push(sb.from('journees').update({ paye: true }).eq('travailleur_id', p.id)
+        .in('jour', keys).neq('statut', 'absent'));
       toast('Semaine payée');
     }
+    render(); run(...writes);
   }
-  save(); render();
 });
 
 // ---------- Menu ----------
@@ -408,7 +445,16 @@ $('importFile').addEventListener('change', async e => {
     const d = JSON.parse(await f.text());
     if (!d || !Array.isArray(d.people) || typeof d.marks !== 'object') throw 0;
     if (!confirm(`Remplacer les données actuelles par ce fichier (${d.people.length} personnes) ?`)) return;
-    db = d; save(); render(); toast('Données importées');
+    // Les anciens identifiants ne sont pas des UUID : on en crée de nouveaux et on relie les journées.
+    const ids = {}, people = d.people.map(p => (ids[p.id] = newId(), { id: ids[p.id], nom: String(p.name), salaire_journalier: Number(p.rate) || 0 }));
+    const marks = Object.entries(d.marks).filter(([k, m]) => ids[k.split('|')[0]] && TO_DB[m.s]).map(([k, m]) => {
+      const [pid, day] = k.split('|');
+      return { travailleur_id: ids[pid], jour: day, statut: TO_DB[m.s], paye: !!m.paid && m.s !== 'A', salaire_journalier: Number(m.rate) || 0 };
+    });
+    await run(sb.from('travailleurs').delete().eq('user_id', userId),
+              ...(people.length ? [sb.from('travailleurs').insert(people)] : []),
+              ...(marks.length ? [sb.from('journees').insert(marks)] : []));
+    await load(); render(); toast('Données importées');
   } catch { toast('Fichier non reconnu'); }
 });
 

@@ -16,6 +16,8 @@ Interface hébergée sur **GitHub Pages**, login et données sur **Supabase** (g
 ### 1. Supabase
 1. Créez un compte et un projet sur https://supabase.com (offre gratuite).
 2. **SQL Editor** : collez le contenu de `supabase.sql`, puis **Run**.
+   Cela crée deux tables reliées : `travailleurs` (nom, salaire journalier) et `journees` (travailleur, date, statut complet / demi / absent, payé, salaire du jour), plus une vue `totaux_travailleurs` (jours, dû, payé). Chaque utilisateur ne voit que ses lignes.
+   Si vous aviez des données dans l'ancienne table `pointage` (JSON), lancez ensuite `migration-json-vers-tables.sql`.
 3. **Authentication > Users > Add user** : créez votre compte (e-mail + mot de passe), en cochant « Auto confirm ».
 4. **Authentication > Sign In / Providers** : désactivez « Allow new users to sign up », pour que personne d'autre ne puisse créer de compte.
 5. **Project Settings > API** : copiez « Project URL » et la clé « anon public ».

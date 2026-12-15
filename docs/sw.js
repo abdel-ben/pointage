@@ -1,6 +1,6 @@
 // Service worker : permet d'installer l'application et de l'ouvrir même sans réseau.
 // Les données (Supabase) ne sont jamais mises en cache : elles viennent toujours du serveur.
-const CACHE = 'pointage-v2';
+const CACHE = 'pointage-v3';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
                'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
