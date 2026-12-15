@@ -1,7 +1,7 @@
 # Pointage chantier
 
 Application de présence et de paie journalière (en MAD), utilisable sur téléphone et installable (PWA).
-Interface hébergée sur **GitHub Pages**, login et données sur **Supabase** (gratuit).
+Interface en **React** (Vite), hébergée sur **GitHub Pages**, login et données sur **Supabase** (gratuit).
 
 ## Ce qu'elle fait
 - Une semaine à la fois. Pour chaque personne et chaque jour : **Journée**, **½ journée** ou **Absent**.
@@ -29,10 +29,16 @@ L'URL et la clé ne sont pas dans le code. Dans le dépôt GitHub : **Settings >
 - `SUPABASE_URL` : la « Project URL » ;
 - `SUPABASE_PUBLISHABLE_KEY` : la clé « publishable » (`sb_publishable_…`).
 
-À chaque envoi sur `main`, `.github/workflows/pages.yml` crée `docs/config.js` avec ces valeurs puis publie le site.
+À chaque envoi sur `main`, `.github/workflows/pages.yml` lance les tests, construit l'application avec ces valeurs puis publie le site.
 Cette clé reste visible dans la page publiée (c'est normal pour une clé « publishable ») : ce sont les règles de la base (`supabase.sql`) qui protègent vos données.
 
-Pour essayer sur votre ordinateur : copiez `docs/config.example.js` en `docs/config.js` et remplissez-le (ce fichier est ignoré par git).
+Pour essayer sur votre ordinateur (Node.js 24) : copiez `.env.example` en `.env.local` et remplissez-le (ce fichier est ignoré par git), puis :
+
+```bash
+npm install
+npm run dev    # http://localhost:5173
+npm test       # tests de la logique (Vitest)
+```
 
 ### 3. GitHub Pages
 Dans le dépôt : **Settings > Pages**, source « GitHub Actions ».

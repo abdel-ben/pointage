@@ -1,7 +1,8 @@
 // Service worker : permet d'installer l'application et de l'ouvrir même sans réseau.
 // Les données (Supabase) ne sont jamais mises en cache : elles viennent toujours du serveur.
-const CACHE = 'pointage-v4';
-const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
+// Les fichiers JS/CSS produits par Vite ont un nom qui change à chaque version : ils sont mis en cache au premier chargement.
+const CACHE = 'pointage-v5';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
                'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -17,12 +18,6 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
-  // Bibliothèque Supabase (version fixe) : cache d'abord
-  if (url.hostname === 'cdn.jsdelivr.net') {
-    e.respondWith(caches.open(CACHE).then(c => c.match(req).then(hit => hit ||
-      fetch(req).then(r => { c.put(req, r.clone()); return r; }))));
-    return;
-  }
   if (url.origin !== location.origin) return; // Supabase (données, login) : toujours le réseau
 
   if (req.mode === 'navigate') {

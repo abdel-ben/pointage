@@ -4,33 +4,39 @@ Application de présence et de paie journalière (MAD) pour une équipe de chant
 Utilisateur unique : Abdel. Langue de l'interface, du code (commentaires) et des commits : **français**.
 
 ## Architecture
-- `docs/` est le site publié tel quel sur GitHub Pages, **sans étape de build** :
-  - `index.html` : toute l'application (HTML + CSS + JS inline, pas de framework, pas de dépendance npm) ;
-  - `sw.js` : service worker (coquille en cache, données toujours depuis le réseau). **Changer `CACHE` (`pointage-vN`) à chaque modification des fichiers mis en cache**, sinon les téléphones gardent l'ancienne version ;
-  - `manifest.webmanifest`, `icons/` : installation PWA ;
-  - `config.js` : URL et clé publishable Supabase. **Non versionné** (créé par `.github/workflows/pages.yml` à partir des variables du dépôt ; en local, copie de `config.example.js`).
+React 19 + Vite, en **JavaScript** (pas de TypeScript), CSS simple (pas de framework de style).
+- `src/lib/logique.js` : toute la logique pure (semaines, totaux, conversions base ↔ mémoire, modifications, import, CSV).
+  Fonctions sans effet de bord qui renvoient de nouveaux objets. **Toute règle métier va ici, avec son test** dans `logique.test.js` (Vitest).
+- `src/lib/supabase.js` : client Supabase, `load()`, requêtes d'écriture (`q.*`) et `runQueries()`.
+- `src/App.jsx` : état (session, données, semaine, jour choisi, vue, fenêtres) et gestionnaires ; écritures « optimistes » : `setDb(...)` puis `run(...)` ; en cas d'erreur, toast + rechargement complet.
+- `src/composants/` : affichage (en-tête, vue Pointage, vue Totaux, fenêtres `<dialog>` natives, toast).
+- `src/styles.css` : le CSS (couleurs en variables dans `:root`).
+- `public/` : copié tel quel : `sw.js` (service worker), `manifest.webmanifest`, `icons/`.
+  **Changer `CACHE` (`pointage-vN`) dans `sw.js` quand la liste des fichiers en cache ou la stratégie change.**
+- Config Supabase par variables d'environnement au build : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
+  (`.env.local` non versionné en local ; variables du dépôt `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` en CI).
+- `.github/workflows/pages.yml` : `npm ci`, `npm test`, `npm run build`, publication de `dist/` sur GitHub Pages (`base: './'`).
 - Supabase : login e-mail/mot de passe (inscriptions désactivées) et base Postgres.
   - `supabase.sql` : schéma de référence (tables `travailleurs`, `journees`, vue `totaux_travailleurs`, RLS par `user_id`). Toute évolution du schéma s'y reporte, avec un script de migration à part si des données existent déjà.
   - `migration-json-vers-tables.sql` : reprise unique de l'ancienne table JSON `pointage`.
-- Supabase JS est chargé depuis jsDelivr en version fixe (`@supabase/supabase-js@2.120.0`).
 
-## Modèle en mémoire (index.html)
+## Modèle en mémoire
 - `db.people = [{id, name, rate}]`, `db.marks["idTravailleur|AAAA-MM-JJ"] = {s: 'F'|'H'|'A', paid, rate}`.
 - Correspondance base : `F/H/A` ↔ `complet/demi/absent` (`TO_DB` / `FROM_DB`).
 - Chaque journée garde son propre `rate` : un changement de salaire ne s'applique qu'aux journées **non payées**.
 - Une journée absente ne peut pas être payée (contrainte en base aussi).
-- Écritures « optimistes » : on modifie `db`, on `render()`, puis `run(...)` écrit en base ; en cas d'erreur, toast + rechargement complet.
 - Semaine = lundi → dimanche (`mondayOf`).
 
-## Travailler en local
+## Commandes
 ```bash
-python3 -m http.server 8000 -d docs
+npm run dev     # http://localhost:5173 (service worker désactivé en dev)
+npm test        # Vitest
+npm run build   # dist/
+npm run preview # sert dist/ (avec service worker)
 ```
-puis ouvrir http://localhost:8000 (un `docs/config.js` local doit exister). Le service worker peut servir une ancienne version : recharger sans cache ou le désinscrire dans les outils du navigateur.
-Il n'y a pas encore de tests automatiques : vérifier chaque changement dans le navigateur (vue mobile).
 
 ## Règles
 - **Ne jamais pousser sur GitHub sans accord explicite d'Abdel** (un push sur `main` publie le site).
-- Ne pas lire ni versionner `donnees/` (anciennes données personnelles, ignoré par git) ni `docs/config.js`.
+- Ne pas lire ni versionner `donnees/` (anciennes données personnelles) ni `.env.local`.
 - Une tâche à la fois, prise dans `TODO.md` ; la cocher / la déplacer quand elle est faite, commit local en français.
-- Garder l'application simple : un seul fichier tant que c'est lisible, pas de build.
+- `npm test` et `npm run build` doivent passer avant chaque commit ; vérifier l'interface dans le navigateur (vue mobile).

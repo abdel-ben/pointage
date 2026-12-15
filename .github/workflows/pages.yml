@@ -1,5 +1,5 @@
-# Publie docs/ sur GitHub Pages.
-# Le fichier docs/config.js n'est pas dans le dépôt : il est créé ici à partir des variables du dépôt
+# Teste, construit (Vite) puis publie l'application sur GitHub Pages.
+# L'URL et la clé Supabase ne sont pas dans le dépôt : elles viennent des variables du dépôt
 # (Settings > Secrets and variables > Actions > Variables) : SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY.
 name: Publication GitHub Pages
 
@@ -25,26 +25,28 @@ jobs:
       url: ${{ steps.deploiement.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
 
-      - name: Créer docs/config.js à partir des variables du dépôt
+      - run: npm ci
+      - run: npm test
+
+      - name: Construire avec les variables du dépôt
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
             echo "::error::Variables SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY manquantes (Settings > Secrets and variables > Actions > Variables)."
             exit 1
           fi
-          cat > docs/config.js <<CONF
-          window.POINTAGE_CONFIG = {
-            supabaseUrl: '${SUPABASE_URL}',
-            supabaseAnonKey: '${SUPABASE_PUBLISHABLE_KEY}'
-          };
-          CONF
+          npm run build
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: dist
       - id: deploiement
         uses: actions/deploy-pages@v4

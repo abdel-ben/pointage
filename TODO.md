@@ -8,12 +8,11 @@ Priorités : **P1** risque de perte ou d'erreur de données · **P2** confort / 
 - [ ] **Hors ligne** : une écriture échouée recharge depuis la base et la saisie est perdue. Décider : file d'attente locale rejouée au retour du réseau, ou au minimum un message clair.
 
 ## P2 — Qualité
-- [ ] Commentaire périmé dans `index.html` (« Une seule ligne par utilisateur dans la table pointage »).
 - [ ] La vue `totaux_travailleurs` existe mais n'est pas utilisée : l'utiliser ou la supprimer du schéma.
-- [ ] Séparer la logique pure (semaines, calcul des totaux, conversion base ↔ mémoire) pour pouvoir la tester.
 - [ ] Session expirée : vérifier le comportement (retour au login sans perte de saisie).
 
 ## P3 — Idées
 - [ ] (à compléter avec Abdel : besoins du chantier)
 
 ## Fait
+- [x] Réécriture en React (Vite, JavaScript), parité stricte ; logique pure dans `src/lib/logique.js` testée avec Vitest ; commentaire périmé supprimé.
