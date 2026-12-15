@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { dateKey, mondayOf, weekDays, totals, teamTotals, fromRows, attendanceRow, setStatus, togglePaid,
-         removeWorker, updateWorker, payDays, weekCsv, historyGroups, projectName, addProject, projectWorkers, attachWorker, detachWorker, projectSummary } from './logic.js';
+         isWorked, removeWorker, updateWorker, payDays, weekCsv, historyGroups, projectName, addProject, projectWorkers, attachWorker, detachWorker, projectSummary } from './logic.js';
 
 const ali = { id: 'a', name: 'Ali', rate: 200 };
 const said = { id: 's', name: 'Saïd', rate: 150 };
@@ -13,6 +13,7 @@ const sample = () => ({
     'a|2026-12-15': { status: 'half', paid: false, rate: 200, project: 'v' },
     'a|2026-12-16': { status: 'absent', paid: false, rate: 200, project: 'v' },
     'a|2026-12-07': { status: 'full', paid: false, rate: 180, project: 'v' }, // previous week, old rate
+    'a|2026-12-20': { status: 'off', paid: false, rate: 200, project: 'v' },     // Sunday, rest day
     's|2026-12-14': { status: 'full', paid: false, rate: 150, project: 'v' },
   },
 });
@@ -36,7 +37,7 @@ describe('weeks', () => {
 });
 
 describe('totals', () => {
-  it('week: full day + half day, absence counts 0', () => {
+  it('week: full day + half day, absence and rest day count 0', () => {
     expect(totals(sample().attendance, 'a', week)).toEqual({ days: 1.5, owed: 300, paid: 200, remaining: 100 });
   });
   it('all weeks, each day at its own rate', () => {
@@ -78,6 +79,14 @@ describe('changes', () => {
     expect(setStatus(sample(), ali, '2026-12-14', 'half', 'v').attendance['a|2026-12-14'])
       .toEqual({ status: 'half', paid: true, rate: 200, project: 'v' });
   });
+  it('switching to off (rest day) removes the payment', () => {
+    expect(setStatus(sample(), ali, '2026-12-14', 'off', 'v').attendance['a|2026-12-14'])
+      .toEqual({ status: 'off', paid: false, rate: 200, project: 'v' });
+    expect(setStatus(sample(), ali, '2026-12-20', 'off', 'v').attendance['a|2026-12-20']).toBeUndefined();
+  });
+  it('worked statuses: full and half only', () => {
+    expect(['full', 'half', 'absent', 'off', undefined].map(isWorked)).toEqual([true, true, false, false, false]);
+  });
   it('day recorded under another project: tapping a status moves it to the selected project (not cleared)', () => {
     const data = addProject(sample(), { id: 's2', name: 'École' });
     expect(setStatus(data, ali, '2026-12-14', 'full', 's2').attendance['a|2026-12-14'])
@@ -94,6 +103,7 @@ describe('changes', () => {
     expect(togglePaid(sample(), 'a', '2026-12-14').attendance['a|2026-12-14'].paid).toBe(false);
     expect(togglePaid(sample(), 'a', '2026-12-16')).toBeNull();
     expect(togglePaid(sample(), 'a', '2026-12-17')).toBeNull();
+    expect(togglePaid(sample(), 'a', '2026-12-20')).toBeNull(); // off
   });
   it('changing the rate: only unpaid days follow', () => {
     const data = updateWorker(sample(), 'a', 'Ali B.', 250);
@@ -110,6 +120,7 @@ describe('changes', () => {
     const data = payDays(sample(), 'a', week);
     expect(data.attendance['a|2026-12-15'].paid).toBe(true);
     expect(data.attendance['a|2026-12-16'].paid).toBe(false);
+    expect(data.attendance['a|2026-12-20'].paid).toBe(false); // off
     expect(data.attendance['a|2026-12-07'].paid).toBe(false);
   });
   it('removing a worker and their days', () => {
@@ -148,6 +159,7 @@ describe('projects', () => {
     expect(projectSummary(data, 'v', '2026-12-15')).toEqual({ workers: 2, present: 0, remaining: 330 }); // Ali is at the school
     expect(projectSummary(data, 's2', '2026-12-15')).toEqual({ workers: 0, present: 1, remaining: 100 });
     expect(projectSummary(data, 'v', '2026-12-16')).toEqual({ workers: 2, present: 0, remaining: 330 }); // absent
+    expect(projectSummary(data, 'v', '2026-12-20')).toEqual({ workers: 2, present: 0, remaining: 330 }); // off
   });
   it('totals filtered by project', () => {
     const data = twoProjects();
@@ -165,7 +177,7 @@ describe('export', () => {
     const lines = csv.slice(1).split('\r\n');
     expect(csv[0]).toBe('﻿');
     expect(lines).toHaveLength(3);
-    expect(lines[1].split(';').slice(0, 5)).toEqual(['"Ali"', '200', 'C payé', '½', 'A']);
+    expect(lines[1].split(';').slice(0, 9)).toEqual(['"Ali"', '200', 'C payé', '½', 'A', '', '', '', 'R']);
     expect(lines[1].split(';').slice(-4)).toEqual(['1,5', '300', '200', '100']);
   });
   it('week CSV with several projects: each cell names the day\'s project', () => {

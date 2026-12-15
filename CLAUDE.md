@@ -29,12 +29,13 @@ React 19 + Vite, in **JavaScript** (no TypeScript), plain CSS (no styling framew
 
 ## In-memory model
 - `data.workers = [{id, name, rate}]`, `data.projects = [{id, name, workerIds}]` (workers attached to the project),
-  `data.attendance["workerId|YYYY-MM-DD"] = {status: 'full'|'half'|'absent', paid, rate, project}` — same status values as the database.
+  `data.attendance["workerId|YYYY-MM-DD"] = {status: 'full'|'half'|'absent'|'off', paid, rate, project}` — same status values as the database.
 - Home page = list of projects; opening a project shows its workers' attendance, and new days go to that project.
 - A worker can be attached to **several projects**, but has **one attendance day per day, hence one project per day**.
   Detaching a worker from a project keeps the days already recorded there.
 - Each attendance day keeps its own `rate`: a rate change only applies to **unpaid** days.
-- An absent day cannot be paid (also a database constraint).
+- `'off'` = rest day (« Repos »: day off, public holiday, site closed), unlike `'absent'` (expected but did not come).
+  Only worked days (`full`, `half`: `isWorked`) count as present and can be paid (also a database constraint); absent and off days are worth 0.
 - Week = Monday → Sunday (`mondayOf`).
 
 ## Commands

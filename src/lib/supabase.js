@@ -4,7 +4,7 @@
 // The URL and publishable key come from environment variables at build time
 // (.env.local locally, GitHub repository variables online).
 import { createClient } from '@supabase/supabase-js';
-import { fromRows, attendanceRow, entryKey } from './logic.js';
+import { fromRows, attendanceRow, entryKey, STATUSES, isWorked } from './logic.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const sb = url && key ? createClient(url, key) : null;
@@ -38,7 +38,9 @@ export const queries = {
   deleteWorker: workerId => sb.from('workers').delete().eq('id', workerId), // attendance follows (on delete cascade)
   // Unpaid days follow the new rate; paid days keep the old one.
   rateOfUnpaidDays: (workerId, rate) => sb.from('attendance').update({ daily_rate: rate }).eq('worker_id', workerId).eq('paid', false),
-  payDays: (workerId, keys) => sb.from('attendance').update({ paid: true }).eq('worker_id', workerId).in('day', keys).neq('status', 'absent'),
+  // Worked days only (absent and rest days can never be paid).
+  payDays: (workerId, keys) => sb.from('attendance').update({ paid: true }).eq('worker_id', workerId).in('day', keys)
+    .in('status', STATUSES.filter(isWorked)),
 };
 
 // Runs writes in order; returns 'ok', 'auth' (session expired) or 'error'.

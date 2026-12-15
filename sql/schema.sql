@@ -38,13 +38,14 @@ create table if not exists public.attendance (
   worker_id  uuid not null references public.workers (id) on delete cascade,
   project_id uuid not null references public.projects (id) on delete restrict,
   day        date not null,
-  status     text not null constraint attendance_status_check check (status in ('full', 'half', 'absent')),
+  status     text not null constraint attendance_status_check check (status in ('full', 'half', 'absent', 'off')),  -- 'off' = rest day
   paid       boolean not null default false,
   -- daily rate at the time of the entry: changing a worker's rate does not touch days already paid
   daily_rate numeric(10,2) not null default 0 constraint attendance_daily_rate_check check (daily_rate >= 0),
   updated_at timestamptz not null default now(),
   unique (worker_id, day),
-  constraint attendance_absent_not_paid check (not (paid and status = 'absent'))
+  -- only worked days can be paid: not an absence, not a rest day
+  constraint attendance_only_worked_paid check (not paid or status in ('full', 'half'))
 );
 create index if not exists attendance_user_day_idx on public.attendance (user_id, day);
 create index if not exists attendance_project_idx on public.attendance (project_id);

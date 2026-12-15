@@ -23,7 +23,7 @@ create index if not exists history_user_at_idx on public.history (user_id, at de
 -- Readable (French) labels for the app
 create or replace function public.status_label(s text) returns text
 language sql immutable set search_path = '' as $$
-  select case s when 'full' then 'Journée' when 'half' then '½ journée' when 'absent' then 'Absent' else s end
+  select case s when 'full' then 'Journée' when 'half' then '½ journée' when 'absent' then 'Absent' when 'off' then 'Repos' else s end
 $$;
 
 -- ---------- Workers ----------
