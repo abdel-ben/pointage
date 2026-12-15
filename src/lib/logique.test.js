@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { keyOf, mondayOf, weekDays, sums, grandTotal, fromRows, markRow, chooseStatus, togglePaid,
-         removePerson, updatePerson, payDays, importRows, weekCsv } from './logique.js';
+         removePerson, updatePerson, payDays, importRows, weekCsv, historyGroups } from './logique.js';
 
 const ali = { id: 'a', name: 'Ali', rate: 200 };
 const said = { id: 's', name: 'Saïd', rate: 150 };
@@ -116,5 +116,21 @@ describe('import / export', () => {
     expect(lines).toHaveLength(3);
     expect(lines[1].split(';').slice(0, 5)).toEqual(['"Ali"', '200', 'C payé', '½', 'A']);
     expect(lines[1].split(';').slice(-4)).toEqual(['1,5', '300', '200', '100']);
+  });
+});
+
+describe('historique', () => {
+  it('regroupe par jour, "Aujourd\'hui", libellés pointage / personne', () => {
+    const rows = [
+      { id: 3, quand: new Date(2026, 11, 15, 9, 5).toISOString(), objet: 'pointage', action: 'ajout', jour: '2026-12-14', detail: 'Journée' },
+      { id: 2, quand: new Date(2026, 11, 15, 8, 0).toISOString(), objet: 'personne', action: 'ajout', jour: null, detail: 'Ajout' },
+      { id: 1, quand: new Date(2026, 11, 13, 18, 30).toISOString(), objet: 'pointage', action: 'suppression', jour: '2026-12-13', detail: 'Effacé' },
+    ];
+    const g = historyGroups(rows, '2026-12-15');
+    expect(g.map(x => [x.day, x.items.map(i => i.id)])).toEqual([['2026-12-15', [3, 2]], ['2026-12-13', [1]]]);
+    expect(g[0].label).toBe('Aujourd\'hui');
+    expect(g[1].label).toBe('dimanche 13 décembre 2026');
+    expect(g[0].items[0]).toMatchObject({ heure: '09:05', quoi: 'Pointage du lun. 14 déc.' });
+    expect(g[0].items[1].quoi).toBe('Personne');
   });
 });

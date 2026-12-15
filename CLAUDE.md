@@ -19,6 +19,7 @@ React 19 + Vite, en **JavaScript** (pas de TypeScript), CSS simple (pas de frame
 - Supabase : login e-mail/mot de passe (inscriptions désactivées) et base Postgres.
   - `supabase.sql` : schéma de référence (tables `travailleurs`, `journees`, vue `totaux_travailleurs`, RLS par `user_id`). Toute évolution du schéma s'y reporte, avec un script de migration à part si des données existent déjà.
   - `migration-json-vers-tables.sql` : reprise unique de l'ancienne table JSON `pointage`.
+  - `historique.sql` : table `historique` remplie par des triggers (l'application ne fait que la lire, onglet Historique).
 
 ## Modèle en mémoire
 - `db.people = [{id, name, rate}]`, `db.marks["idTravailleur|AAAA-MM-JJ"] = {s: 'F'|'H'|'A', paid, rate}`.

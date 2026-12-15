@@ -16,3 +16,4 @@ Priorités : **P1** risque de perte ou d'erreur de données · **P2** confort / 
 
 ## Fait
 - [x] Réécriture en React (Vite, JavaScript), parité stricte ; logique pure dans `src/lib/logique.js` testée avec Vitest ; commentaire périmé supprimé.
+- [x] Onglet Historique reporté en React (venu du commit eea83c1 fait en parallèle sur l'ancienne version).

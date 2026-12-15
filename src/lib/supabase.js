@@ -49,3 +49,15 @@ export async function runQueries(queries) {
     return 'error';
   }
 }
+
+// Historique : une page de lignes, les plus récentes d'abord, éventuellement pour une seule personne.
+export const H_PAGE = 50;
+export async function loadHistory(offset, travailleurId) {
+  let query = sb.from('historique').select('id, quand, objet, action, travailleur_nom, jour, detail')
+    .order('quand', { ascending: false }).order('id', { ascending: false })
+    .range(offset, offset + H_PAGE - 1);
+  if (travailleurId) query = query.eq('travailleur_id', travailleurId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return data;
+}

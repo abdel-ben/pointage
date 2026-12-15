@@ -114,3 +114,21 @@ export function weekCsv(db, days) {
   }
   return '﻿' + lines.join('\r\n');
 }
+
+// ---------- Historique (écrit par la base, lu par l'application) ----------
+// Regroupe les lignes par jour (dans l'ordre reçu) et prépare les libellés.
+export function historyGroups(rows, todayKey) {
+  const groups = [];
+  for (const h of rows) {
+    const t = new Date(h.quand), day = keyOf(t);
+    if (!groups.length || groups[groups.length - 1].day !== day) groups.push({
+      day, items: [],
+      label: day === todayKey ? 'Aujourd\'hui' : t.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    });
+    groups[groups.length - 1].items.push({ ...h,
+      heure: t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      quoi: h.objet === 'personne' ? 'Personne'
+        : 'Pointage du ' + new Date(h.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) });
+  }
+  return groups;
+}

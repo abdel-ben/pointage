@@ -6,6 +6,7 @@ import Login from './composants/Login.jsx';
 import EnTete from './composants/EnTete.jsx';
 import VueJour from './composants/VueJour.jsx';
 import VueTotaux from './composants/VueTotaux.jsx';
+import VueHistorique from './composants/VueHistorique.jsx';
 import DialoguePersonne from './composants/DialoguePersonne.jsx';
 import DialogueMenu from './composants/DialogueMenu.jsx';
 import { Toast, useToast } from './composants/Toast.jsx';
@@ -25,6 +26,7 @@ export default function App() {
   const [monday, setMonday] = useState(() => mondayOf(now));
   const [selIdx, setSelIdx] = useState(dayIndex(now));
   const [view, setView] = useState('vJour');
+  const [histoWho, setHistoWho] = useState('');      // filtre de l'historique (gardé entre deux visites)
   const [editing, setEditing] = useState(false);       // false = fermé, null = nouvelle personne, sinon la personne
   const [menuOpen, setMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -138,18 +140,20 @@ export default function App() {
   return <>
     {phase === 'login' && <Login error={loginError} onLoggedIn={start} />}
     {phase === 'app' && <div id="app">
-      <EnTete days={days} selIdx={selIdx} todayKey={todayKey} showDays={view === 'vJour'}
+      <EnTete days={days} selIdx={selIdx} todayKey={todayKey} showDays={view === 'vJour'} showWeek={view !== 'vHisto'}
               onShift={n => setMonday(addDays(monday, n))} onSelect={setSelIdx} onMenu={() => setMenuOpen(true)} />
       <main>
-        {view === 'vJour'
-          ? <VueJour db={db} days={days} selIdx={selIdx} onChoose={onChoose} onTogglePaid={onTogglePaid}
-                     onEdit={p => setEditing(p)} onSelect={setSelIdx} />
-          : <VueTotaux db={db} />}
+        {view === 'vJour' && <VueJour db={db} days={days} selIdx={selIdx} onChoose={onChoose} onTogglePaid={onTogglePaid}
+                                      onEdit={p => setEditing(p)} onSelect={setSelIdx} />}
+        {view === 'vTotaux' && <VueTotaux db={db} />}
+        {view === 'vHisto' && <VueHistorique people={db.people} todayKey={todayKey} onWho={setHistoWho}
+                                             who={db.people.some(p => p.id === histoWho) ? histoWho : ''} />}
       </main>
       {view === 'vJour' && <button className="fab" aria-label="Ajouter une personne" onClick={() => setEditing(null)}>+</button>}
       <nav>
         <button className={view === 'vJour' ? 'sel' : ''} onClick={() => onView('vJour')}><span>📋</span>Pointage</button>
         <button className={view === 'vTotaux' ? 'sel' : ''} onClick={() => onView('vTotaux')}><span>💰</span>Totaux</button>
+        <button className={view === 'vHisto' ? 'sel' : ''} onClick={() => onView('vHisto')}><span>🕘</span>Historique</button>
       </nav>
     </div>}
     {editing !== false && <DialoguePersonne person={editing} onClose={onPersonClose} />}
