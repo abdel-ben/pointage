@@ -8,7 +8,7 @@ Interface en **React** (Vite), hébergée sur **GitHub Pages**, login et donnée
 - Salaire journalier par personne. Une demi-journée compte pour la moitié.
 - Chaque journée peut être marquée **payée**, ou toute la semaine d'un coup depuis la fiche de la personne.
 - Totaux par personne : dû, payé, reste à payer (semaine et toutes semaines).
-- Export CSV de la semaine, sauvegarde et import de toutes les données en fichier.
+- Export CSV de la semaine et sauvegarde de toutes les données en fichier (JSON).
 - Onglet **Historique** : toutes les actions (personnes, pointages, paiements), avec la date et l'heure, filtrables par personne.
 - Si vous changez un salaire, les journées non payées suivent le nouveau salaire ; les journées payées gardent l'ancien.
 
@@ -44,6 +44,3 @@ npm test       # tests de la logique (Vitest)
 Dans le dépôt : **Settings > Pages**, source « GitHub Actions ».
 L'application sera à l'adresse `https://abdel-ben.github.io/pointage/`.
 (Avec un compte GitHub gratuit, Pages exige un dépôt public.)
-
-## Reprendre les anciennes données
-Si vous aviez utilisé la version avec serveur, votre fichier `donnees/pointage.json` peut être importé : menu **⋯ > Importer des données (fichier)**.

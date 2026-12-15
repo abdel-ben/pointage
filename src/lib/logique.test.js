@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { keyOf, mondayOf, weekDays, sums, grandTotal, fromRows, markRow, chooseStatus, togglePaid,
-         removePerson, updatePerson, payDays, importRows, weekCsv, historyGroups } from './logique.js';
+         removePerson, updatePerson, payDays, weekCsv, historyGroups } from './logique.js';
 
 const ali = { id: 'a', name: 'Ali', rate: 200 };
 const said = { id: 's', name: 'Saïd', rate: 150 };
@@ -96,19 +96,7 @@ describe('modifications', () => {
   });
 });
 
-describe('import / export', () => {
-  it('import : nouveaux identifiants, journées reliées, lignes invalides ignorées', () => {
-    let n = 0;
-    const r = importRows({ people: [{ id: 'old1', name: 'Ali', rate: '200' }],
-      marks: { 'old1|2026-12-14': { s: 'A', paid: true, rate: 200 }, 'inconnu|2026-12-14': { s: 'F' }, 'old1|2026-12-15': { s: 'X' } } },
-      () => 'id' + ++n);
-    expect(r.people).toEqual([{ id: 'id1', nom: 'Ali', salaire_journalier: 200 }]);
-    expect(r.marks).toEqual([{ travailleur_id: 'id1', jour: '2026-12-14', statut: 'absent', paye: false, salaire_journalier: 200 }]);
-  });
-  it('import : fichier mal formé', () => {
-    expect(() => importRows({ foo: 1 }, () => 'x')).toThrow();
-    expect(() => importRows(null, () => 'x')).toThrow();
-  });
+describe('export', () => {
   it('CSV de la semaine', () => {
     const csv = weekCsv(base(), weekDays(new Date(2026, 11, 14)));
     const lines = csv.slice(1).split('\r\n');

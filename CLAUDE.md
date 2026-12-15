@@ -5,7 +5,7 @@ Utilisateur unique : Abdel. Langue de l'interface, du code (commentaires) et des
 
 ## Architecture
 React 19 + Vite, en **JavaScript** (pas de TypeScript), CSS simple (pas de framework de style).
-- `src/lib/logique.js` : toute la logique pure (semaines, totaux, conversions base ↔ mémoire, modifications, import, CSV).
+- `src/lib/logique.js` : toute la logique pure (semaines, totaux, conversions base ↔ mémoire, modifications, CSV).
   Fonctions sans effet de bord qui renvoient de nouveaux objets. **Toute règle métier va ici, avec son test** dans `logique.test.js` (Vitest).
 - `src/lib/supabase.js` : client Supabase, `load()`, requêtes d'écriture (`q.*`) et `runQueries()`.
 - `src/App.jsx` : état (session, données, semaine, jour choisi, vue, fenêtres) et gestionnaires ; écritures « optimistes » : `setDb(...)` puis `run(...)` ; en cas d'erreur, toast + rechargement complet.
