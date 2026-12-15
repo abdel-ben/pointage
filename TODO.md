@@ -15,6 +15,7 @@ Priorities: **P1** risk of losing or corrupting data · **P2** comfort / quality
 - [ ] (to be filled in with Abdel: needs on the building site)
 
 ## Done
+- [x] Bottom bar kept at the bottom on short pages (Projets, Historique): full-height column with a sticky bar instead of `position: fixed`.
 - [x] Projects (building sites): home page listing the projects, workers attached to projects (`project_workers`, several projects per worker), every attendance day belongs to one project (one project per worker per day), totals filterable by project, project in the CSV; `sql/migrations/2026-12-15-projects.sql` for the live database.
 - [x] Everything in the repository renamed and translated to English (files, code, database, docs); the interface stays in French.
 - [x] File import removed (it replaced all data without a transaction); the JSON backup stays.
