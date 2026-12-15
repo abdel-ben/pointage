@@ -1,6 +1,6 @@
-# Vérifie chaque pull request : tests (Vitest) puis build (Vite).
-# Rien n'est publié ici : la publication se fait seulement après fusion sur main (pages.yml).
-name: Vérification
+# Checks every pull request: tests (Vitest), then build (Vite).
+# Nothing is published here: publishing only happens after merging into main (pages.yml).
+name: Checks
 
 on:
   pull_request:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verifier:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,8 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      # Valeurs factices : on vérifie seulement que l'application se construit.
+      # Dummy values: this only checks that the app builds.
       - run: npm run build
         env:
-          VITE_SUPABASE_URL: https://exemple.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_factice
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_dummy

@@ -1,46 +1,49 @@
 # Pointage chantier
 
-Application de présence et de paie journalière (en MAD), utilisable sur téléphone et installable (PWA).
-Interface en **React** (Vite), hébergée sur **GitHub Pages**, login et données sur **Supabase** (gratuit).
+Attendance and daily pay tracking (in MAD) for a building-site team, made for phones and installable (PWA).
+**React** (Vite) front end hosted on **GitHub Pages**; sign-in and data on **Supabase** (free tier).
+The app's interface is in French.
 
-## Ce qu'elle fait
-- Une semaine à la fois. Pour chaque personne et chaque jour : **Journée**, **½ journée** ou **Absent**.
-- Salaire journalier par personne. Une demi-journée compte pour la moitié.
-- Chaque journée peut être marquée **payée**, ou toute la semaine d'un coup depuis la fiche de la personne.
-- Totaux par personne : dû, payé, reste à payer (semaine et toutes semaines).
-- Export CSV de la semaine et sauvegarde de toutes les données en fichier (JSON).
-- Onglet **Historique** : toutes les actions (personnes, pointages, paiements), avec la date et l'heure, filtrables par personne.
-- Si vous changez un salaire, les journées non payées suivent le nouveau salaire ; les journées payées gardent l'ancien.
+## What it does
+- One week at a time. For each worker and each day: **Journée** (full day), **½ journée** (half day) or **Absent**.
+- A daily rate per worker. A half day counts for half.
+- Each day can be marked **paid**, or the whole week at once from the worker's dialog.
+- Totals per worker: owed, paid, remaining (this week and all weeks).
+- CSV export of the week and a JSON backup of all data.
+- **Historique** (history) tab: every action (workers, attendance, payments) with date and time, filterable by worker.
+- When a rate changes, unpaid days follow the new rate; paid days keep the old one.
 
-## Mise en place (une seule fois)
+## Setup (once)
 
 ### 1. Supabase
-1. Créez un compte et un projet sur https://supabase.com (offre gratuite).
-2. **SQL Editor** : collez le contenu de `supabase.sql`, puis **Run**.
-   Cela crée deux tables reliées : `travailleurs` (nom, salaire journalier) et `journees` (travailleur, date, statut complet / demi / absent, payé, salaire du jour), plus une vue `totaux_travailleurs` (jours, dû, payé). Chaque utilisateur ne voit que ses lignes.
-   Si vous aviez des données dans l'ancienne table `pointage` (JSON), lancez ensuite `migration-json-vers-tables.sql`.
-   Puis collez `historique.sql` et **Run** : la base note elle-même chaque ajout, modification ou suppression d'une personne ou d'un pointage (table `historique`, en lecture seule pour l'application).
-3. **Authentication > Users > Add user** : créez votre compte (e-mail + mot de passe), en cochant « Auto confirm ».
-4. **Authentication > Sign In / Providers** : désactivez « Allow new users to sign up », pour que personne d'autre ne puisse créer de compte.
-5. **Project Settings > API** : copiez « Project URL » et la clé « anon public ».
+1. Create an account and a project on https://supabase.com (free tier).
+2. **SQL Editor**: paste `sql/schema.sql`, then **Run**.
+   It creates two related tables, `workers` (name, daily rate) and `attendance` (worker, day, status full / half / absent, paid, rate of the day), plus a `worker_totals` view (days, owed, paid). Each user only sees their own rows.
+   Then paste `sql/history.sql` and **Run**: the database itself logs every insert, update or delete of a worker or an attendance day (`history` table, read-only for the app).
+3. **Authentication > Users > Add user**: create your account (email + password), ticking "Auto confirm".
+4. **Authentication > Sign In / Providers**: turn off "Allow new users to sign up", so nobody else can create an account.
+5. **Project Settings > API**: copy the "Project URL" and the publishable key.
 
-### 2. Configuration (hors du dépôt)
-L'URL et la clé ne sont pas dans le code. Dans le dépôt GitHub : **Settings > Secrets and variables > Actions > Variables**, créez :
-- `SUPABASE_URL` : la « Project URL » ;
-- `SUPABASE_PUBLISHABLE_KEY` : la clé « publishable » (`sb_publishable_…`).
+Database changes on an existing project go through one-time scripts in `sql/migrations/`.
 
-À chaque envoi sur `main`, `.github/workflows/pages.yml` lance les tests, construit l'application avec ces valeurs puis publie le site.
-Cette clé reste visible dans la page publiée (c'est normal pour une clé « publishable ») : ce sont les règles de la base (`supabase.sql`) qui protègent vos données.
+### 2. Configuration (outside the repository)
+The URL and key are not in the code. In the GitHub repository: **Settings > Secrets and variables > Actions > Variables**, create:
+- `SUPABASE_URL`: the "Project URL";
+- `SUPABASE_PUBLISHABLE_KEY`: the publishable key (`sb_publishable_…`).
 
-Pour essayer sur votre ordinateur (Node.js 24) : copiez `.env.example` en `.env.local` et remplissez-le (ce fichier est ignoré par git), puis :
+On every push to `main`, `.github/workflows/pages.yml` runs the tests, builds the app with these values and publishes the site.
+Every pull request is checked by `.github/workflows/checks.yml` (tests and build, nothing published).
+The key is visible in the published page (normal for a publishable key): the database rules (`sql/schema.sql`) protect the data.
+
+To run it on your computer (Node.js 24): copy `.env.example` to `.env.local` and fill it in (git ignores it), then:
 
 ```bash
 npm install
 npm run dev    # http://localhost:5173
-npm test       # tests de la logique (Vitest)
+npm test       # logic tests (Vitest)
 ```
 
 ### 3. GitHub Pages
-Dans le dépôt : **Settings > Pages**, source « GitHub Actions ».
-L'application sera à l'adresse `https://abdel-ben.github.io/pointage/`.
-(Avec un compte GitHub gratuit, Pages exige un dépôt public.)
+In the repository: **Settings > Pages**, source "GitHub Actions".
+The app is then at `https://abdel-ben.github.io/pointage/`.
+(With a free GitHub account, Pages requires a public repository.)

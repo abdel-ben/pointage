@@ -1,0 +1,123 @@
+// Pure logic (no React, no Supabase): weeks, totals, conversions, data changes, CSV export.
+//
+// In-memory data: { workers: [{id, name, rate}],
+//                   attendance: { "workerId|YYYY-MM-DD": {status: 'full'|'half'|'absent', paid: bool, rate: number} } }
+// "rate" is copied into each attendance day: changing a worker's rate does not change days already paid.
+// Every function that changes data returns new objects (no mutation), for React.
+
+export const STATUSES = ['full', 'half', 'absent'];
+export const DAY_VALUE = { full: 1, half: 0.5, absent: 0 };
+export const SHORT_LABEL = { full: 'C', half: '½', absent: 'A' }; // shown in the week strip (French UI)
+export const EMPTY = { workers: [], attendance: {} };
+
+const pad = n => String(n).padStart(2, '0');
+export const formatNumber = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR');
+export const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const entryKey = (workerId, day) => workerId + '|' + day;
+
+// ---------- Week (Monday → Sunday) ----------
+export const mondayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+export const dayIndex = d => (d.getDay() + 6) % 7; // 0 = Monday
+export const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+export function weekDays(monday) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(monday, i);
+    return { date: d, index: i, dayOfMonth: d.getDate(), key: dateKey(d),
+             weekday: d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '') };
+  });
+}
+
+// ---------- Totals ----------
+// keys: list of days to count, or null for all weeks.
+export function totals(attendance, workerId, keys) {
+  let days = 0, owed = 0, paid = 0;
+  for (const [k, e] of Object.entries(attendance)) {
+    const [w, day] = k.split('|');
+    if (w !== workerId || (keys && !keys.includes(day))) continue;
+    const v = DAY_VALUE[e.status] || 0, amount = v * (e.rate || 0);
+    days += v; owed += amount; if (e.paid) paid += amount;
+  }
+  return { days, owed, paid, remaining: owed - paid };
+}
+export function teamTotals(data) {
+  const all = { days: 0, owed: 0, paid: 0, remaining: 0 };
+  for (const w of data.workers) { const t = totals(data.attendance, w.id, null); for (const k in all) all[k] += t[k]; }
+  return all;
+}
+
+// ---------- Database rows ↔ memory ----------
+export function fromRows(workerRows, attendanceRows) {
+  const data = { workers: workerRows.map(r => ({ id: r.id, name: r.name, rate: Number(r.daily_rate) })), attendance: {} };
+  for (const r of attendanceRows) data.attendance[entryKey(r.worker_id, r.day)] =
+    { status: r.status, paid: r.paid, rate: Number(r.daily_rate) };
+  return data;
+}
+export const attendanceRow = (workerId, day, e, now = new Date()) => ({ worker_id: workerId, day, status: e.status, paid: !!e.paid,
+                                                                       daily_rate: e.rate || 0, updated_at: now.toISOString() });
+
+// ---------- Changes ----------
+// Tapping a status: tapping the same one again clears the day; switching to "absent" removes the payment.
+export function setStatus(data, worker, day, status) {
+  const key = entryKey(worker.id, day), e = data.attendance[key], attendance = { ...data.attendance };
+  if (e && e.status === status) delete attendance[key];
+  else if (e) attendance[key] = { ...e, status, paid: status === 'absent' ? false : e.paid };
+  else attendance[key] = { status, paid: false, rate: worker.rate || 0 };
+  return { ...data, attendance };
+}
+// Toggle paid / unpaid (not possible for an absence or an empty day); returns null when there is nothing to do.
+export function togglePaid(data, workerId, day) {
+  const key = entryKey(workerId, day), e = data.attendance[key];
+  if (!e || e.status === 'absent') return null;
+  return { ...data, attendance: { ...data.attendance, [key]: { ...e, paid: !e.paid } } };
+}
+export const addWorker = (data, worker) => ({ ...data, workers: [...data.workers, worker] });
+export function removeWorker(data, workerId) {
+  const attendance = Object.fromEntries(Object.entries(data.attendance).filter(([k]) => !k.startsWith(workerId + '|')));
+  return { workers: data.workers.filter(w => w.id !== workerId), attendance };
+}
+// Name and rate; unpaid days follow the new rate, paid days keep the old one.
+export function updateWorker(data, workerId, name, rate) {
+  const w = data.workers.find(x => x.id === workerId);
+  const updated = { ...w, name: name || w.name, rate };
+  let attendance = data.attendance;
+  if (rate !== (w.rate || 0)) attendance = Object.fromEntries(Object.entries(data.attendance).map(([k, e]) =>
+    [k, k.startsWith(workerId + '|') && !e.paid ? { ...e, rate } : e]));
+  return { workers: data.workers.map(x => x.id === workerId ? updated : x), attendance };
+}
+// Mark as paid every worked day among the given days.
+export function payDays(data, workerId, keys) {
+  const attendance = { ...data.attendance };
+  for (const k of keys) { const key = entryKey(workerId, k), e = attendance[key]; if (e && e.status !== 'absent') attendance[key] = { ...e, paid: true }; }
+  return { ...data, attendance };
+}
+
+// ---------- Export ----------
+// Column headers and cell text are in French: the file is read by the user.
+export function weekCsv(data, days) {
+  const keys = days.map(x => x.key), q = v => `"${String(v).replace(/"/g, '""')}"`;
+  const lines = [['Personne', 'Salaire/jour (MAD)', ...days.map(x => `${x.weekday} ${x.key}`), 'Jours', 'Dû (MAD)', 'Payé (MAD)', 'Reste (MAD)'].join(';')];
+  for (const w of data.workers) {
+    const t = totals(data.attendance, w.id, keys);
+    lines.push([q(w.name), formatNumber(w.rate || 0), ...days.map(x => { const e = data.attendance[entryKey(w.id, x.key)];
+      return e ? SHORT_LABEL[e.status] + (e.paid ? ' payé' : '') : ''; }), formatNumber(t.days), formatNumber(t.owed), formatNumber(t.paid), formatNumber(t.remaining)].join(';'));
+  }
+  return '﻿' + lines.join('\r\n');
+}
+
+// ---------- History (written by the database, read by the app) ----------
+// Groups rows by day (in the order received) and prepares the (French) labels.
+export function historyGroups(rows, todayKey) {
+  const groups = [];
+  for (const h of rows) {
+    const t = new Date(h.at), day = dateKey(t);
+    if (!groups.length || groups[groups.length - 1].day !== day) groups.push({
+      day, items: [],
+      label: day === todayKey ? 'Aujourd\'hui' : t.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    });
+    groups[groups.length - 1].items.push({ ...h,
+      time: t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      what: h.entity === 'worker' ? 'Personne'
+        : 'Pointage du ' + new Date(h.day + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) });
+  }
+  return groups;
+}

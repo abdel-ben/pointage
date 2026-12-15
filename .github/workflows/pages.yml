@@ -1,7 +1,7 @@
-# Teste, construit (Vite) puis publie l'application sur GitHub Pages.
-# L'URL et la clé Supabase ne sont pas dans le dépôt : elles viennent des variables du dépôt
-# (Settings > Secrets and variables > Actions > Variables) : SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY.
-name: Publication GitHub Pages
+# Tests, builds (Vite) and publishes the app on GitHub Pages.
+# The Supabase URL and key are not in the repository: they come from the repository variables
+# (Settings > Secrets and variables > Actions > Variables): SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.
+name: Publish to GitHub Pages
 
 on:
   push:
@@ -18,11 +18,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  publier:
+  publish:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploiement.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,13 +33,13 @@ jobs:
       - run: npm ci
       - run: npm test
 
-      - name: Construire avec les variables du dépôt
+      - name: Build with the repository variables
         env:
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "::error::Variables SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY manquantes (Settings > Secrets and variables > Actions > Variables)."
+            echo "::error::Missing variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (Settings > Secrets and variables > Actions > Variables)."
             exit 1
           fi
           npm run build
@@ -48,5 +48,5 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-      - id: deploiement
+      - id: deployment
         uses: actions/deploy-pages@v4

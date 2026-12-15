@@ -1,7 +1,7 @@
-// Service worker : permet d'installer l'application et de l'ouvrir même sans réseau.
-// Les données (Supabase) ne sont jamais mises en cache : elles viennent toujours du serveur.
-// Les fichiers JS/CSS produits par Vite ont un nom qui change à chaque version : ils sont mis en cache au premier chargement.
-const CACHE = 'pointage-v5';
+// Service worker: makes the app installable and lets it open without a network.
+// Data (Supabase) is never cached: it always comes from the server.
+// Vite's JS/CSS files get a new name on every build: they are cached on first load.
+const CACHE = 'pointage-v6';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
                'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
@@ -18,16 +18,16 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
-  if (url.origin !== location.origin) return; // Supabase (données, login) : toujours le réseau
+  if (url.origin !== location.origin) return; // Supabase (data, sign-in): always the network
 
   if (req.mode === 'navigate') {
-    // Page : réseau d'abord (toujours la dernière version), copie en cache si hors ligne
+    // Page: network first (always the latest version), cached copy when offline
     e.respondWith(fetch(req)
       .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put('./', copy)); return r; })
       .catch(() => caches.match('./')));
     return;
   }
-  // Fichiers de l'application : réseau d'abord, cache si hors ligne
+  // App files: network first, cache when offline
   e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return r; })
     .catch(() => caches.match(req)));
 });

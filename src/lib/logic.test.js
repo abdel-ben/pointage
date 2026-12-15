@@ -1,0 +1,125 @@
+import { describe, it, expect } from 'vitest';
+import { dateKey, mondayOf, weekDays, totals, teamTotals, fromRows, attendanceRow, setStatus, togglePaid,
+         removeWorker, updateWorker, payDays, weekCsv, historyGroups } from './logic.js';
+
+const ali = { id: 'a', name: 'Ali', rate: 200 };
+const said = { id: 's', name: 'Saïd', rate: 150 };
+const sample = () => ({
+  workers: [ali, said],
+  attendance: {
+    'a|2026-12-14': { status: 'full', paid: true, rate: 200 },
+    'a|2026-12-15': { status: 'half', paid: false, rate: 200 },
+    'a|2026-12-16': { status: 'absent', paid: false, rate: 200 },
+    'a|2026-12-07': { status: 'full', paid: false, rate: 180 }, // previous week, old rate
+    's|2026-12-14': { status: 'full', paid: false, rate: 150 },
+  },
+});
+const week = weekDays(new Date(2026, 11, 14)).map(x => x.key);
+
+describe('weeks', () => {
+  it('Monday of the week, Sunday included', () => {
+    expect(dateKey(mondayOf(new Date(2026, 11, 20)))).toBe('2026-12-14'); // Sunday
+    expect(dateKey(mondayOf(new Date(2026, 11, 14)))).toBe('2026-12-14'); // Monday
+    expect(dateKey(mondayOf(new Date(2027, 0, 1)))).toBe('2026-12-28');   // across the new year
+  });
+  it('7 days from Monday to Sunday', () => {
+    expect(week).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
+  });
+});
+
+describe('totals', () => {
+  it('week: full day + half day, absence counts 0', () => {
+    expect(totals(sample().attendance, 'a', week)).toEqual({ days: 1.5, owed: 300, paid: 200, remaining: 100 });
+  });
+  it('all weeks, each day at its own rate', () => {
+    expect(totals(sample().attendance, 'a', null)).toEqual({ days: 2.5, owed: 480, paid: 200, remaining: 280 });
+  });
+  it('team total', () => {
+    expect(teamTotals(sample())).toEqual({ days: 3.5, owed: 630, paid: 200, remaining: 430 });
+  });
+});
+
+describe('database rows ↔ memory', () => {
+  it('Supabase rows → memory', () => {
+    const data = fromRows([{ id: 'a', name: 'Ali', daily_rate: '200.00' }],
+      [{ worker_id: 'a', day: '2026-12-14', status: 'half', paid: true, daily_rate: '200.00' }]);
+    expect(data).toEqual({ workers: [{ id: 'a', name: 'Ali', rate: 200 }],
+                           attendance: { 'a|2026-12-14': { status: 'half', paid: true, rate: 200 } } });
+  });
+  it('attendance day → Supabase row', () => {
+    expect(attendanceRow('a', '2026-12-14', { status: 'full', paid: false, rate: 200 }, new Date('2026-12-15T10:00:00Z')))
+      .toEqual({ worker_id: 'a', day: '2026-12-14', status: 'full', paid: false, daily_rate: 200, updated_at: '2026-12-15T10:00:00.000Z' });
+  });
+});
+
+describe('changes', () => {
+  it('new status: takes the current rate, unpaid', () => {
+    expect(setStatus(sample(), said, '2026-12-15', 'half').attendance['s|2026-12-15']).toEqual({ status: 'half', paid: false, rate: 150 });
+  });
+  it('tapping the same status again clears the day', () => {
+    expect(setStatus(sample(), ali, '2026-12-15', 'half').attendance['a|2026-12-15']).toBeUndefined();
+  });
+  it('switching to absent removes the payment, the day keeps its rate', () => {
+    expect(setStatus(sample(), ali, '2026-12-14', 'absent').attendance['a|2026-12-14']).toEqual({ status: 'absent', paid: false, rate: 200 });
+    expect(setStatus(sample(), ali, '2026-12-14', 'half').attendance['a|2026-12-14']).toEqual({ status: 'half', paid: true, rate: 200 });
+  });
+  it('does not mutate the original object', () => {
+    const data = sample(); setStatus(data, ali, '2026-12-14', 'absent');
+    expect(data.attendance['a|2026-12-14'].status).toBe('full');
+  });
+  it('paid: toggles, impossible for an absence or an empty day', () => {
+    expect(togglePaid(sample(), 'a', '2026-12-15').attendance['a|2026-12-15'].paid).toBe(true);
+    expect(togglePaid(sample(), 'a', '2026-12-14').attendance['a|2026-12-14'].paid).toBe(false);
+    expect(togglePaid(sample(), 'a', '2026-12-16')).toBeNull();
+    expect(togglePaid(sample(), 'a', '2026-12-17')).toBeNull();
+  });
+  it('changing the rate: only unpaid days follow', () => {
+    const data = updateWorker(sample(), 'a', 'Ali B.', 250);
+    expect(data.workers[0]).toEqual({ id: 'a', name: 'Ali B.', rate: 250 });
+    expect(data.attendance['a|2026-12-14'].rate).toBe(200); // paid
+    expect(data.attendance['a|2026-12-15'].rate).toBe(250);
+    expect(data.attendance['a|2026-12-07'].rate).toBe(250);
+    expect(data.attendance['s|2026-12-14'].rate).toBe(150); // another worker
+  });
+  it('empty name: the old one is kept', () => {
+    expect(updateWorker(sample(), 'a', '', 200).workers[0].name).toBe('Ali');
+  });
+  it('paying the week: worked days only', () => {
+    const data = payDays(sample(), 'a', week);
+    expect(data.attendance['a|2026-12-15'].paid).toBe(true);
+    expect(data.attendance['a|2026-12-16'].paid).toBe(false);
+    expect(data.attendance['a|2026-12-07'].paid).toBe(false);
+  });
+  it('removing a worker and their days', () => {
+    const data = removeWorker(sample(), 'a');
+    expect(data.workers).toEqual([said]);
+    expect(Object.keys(data.attendance)).toEqual(['s|2026-12-14']);
+  });
+});
+
+describe('export', () => {
+  it('week CSV', () => {
+    const csv = weekCsv(sample(), weekDays(new Date(2026, 11, 14)));
+    const lines = csv.slice(1).split('\r\n');
+    expect(csv[0]).toBe('﻿');
+    expect(lines).toHaveLength(3);
+    expect(lines[1].split(';').slice(0, 5)).toEqual(['"Ali"', '200', 'C payé', '½', 'A']);
+    expect(lines[1].split(';').slice(-4)).toEqual(['1,5', '300', '200', '100']);
+  });
+});
+
+describe('history', () => {
+  it('groups by day, "Aujourd\'hui", attendance / worker labels', () => {
+    const rows = [
+      { id: 3, at: new Date(2026, 11, 15, 9, 5).toISOString(), entity: 'attendance', action: 'insert', day: '2026-12-14', detail: 'Journée' },
+      { id: 2, at: new Date(2026, 11, 15, 8, 0).toISOString(), entity: 'worker', action: 'insert', day: null, detail: 'Ajout' },
+      { id: 1, at: new Date(2026, 11, 13, 18, 30).toISOString(), entity: 'attendance', action: 'delete', day: '2026-12-13', detail: 'Effacé' },
+    ];
+    const g = historyGroups(rows, '2026-12-15');
+    expect(g.map(x => [x.day, x.items.map(i => i.id)])).toEqual([['2026-12-15', [3, 2]], ['2026-12-13', [1]]]);
+    expect(g[0].label).toBe('Aujourd\'hui');
+    expect(g[1].label).toBe('dimanche 13 décembre 2026');
+    expect(g[0].items[0]).toMatchObject({ time: '09:05', what: 'Pointage du lun. 14 déc.' });
+    expect(g[0].items[1].what).toBe('Personne');
+  });
+});

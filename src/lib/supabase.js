@@ -1,42 +1,42 @@
-// Supabase : login et données en ligne.
-// Tables : travailleurs (id, nom, salaire_journalier) et journees (travailleur_id, jour, statut, paye, salaire_journalier).
-// L'URL et la clé publishable viennent des variables d'environnement au moment du build
-// (.env.local en local, variables du dépôt GitHub en ligne).
+// Supabase: sign-in and online data.
+// Tables: workers (id, name, daily_rate) and attendance (worker_id, day, status, paid, daily_rate); history is read-only.
+// The URL and publishable key come from environment variables at build time
+// (.env.local locally, GitHub repository variables online).
 import { createClient } from '@supabase/supabase-js';
-import { fromRows, markRow, markKey } from './logique.js';
+import { fromRows, attendanceRow, entryKey } from './logic.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const sb = url && key ? createClient(url, key) : null;
 
 export async function load() {
-  const [t, j] = await Promise.all([
-    sb.from('travailleurs').select('id, nom, salaire_journalier').order('cree_le'),
-    sb.from('journees').select('travailleur_id, jour, statut, paye, salaire_journalier'),
+  const [w, a] = await Promise.all([
+    sb.from('workers').select('id, name, daily_rate').order('created_at'),
+    sb.from('attendance').select('worker_id, day, status, paid, daily_rate'),
   ]);
-  if (t.error || j.error) throw (t.error || j.error);
-  return fromRows(t.data, j.data);
+  if (w.error || a.error) throw (w.error || a.error);
+  return fromRows(w.data, a.data);
 }
 
-// Requêtes d'écriture (à passer à run(), qui les exécute dans l'ordre).
-export const q = {
-  saveMark(db, pid, day) {
-    const m = db.marks[markKey(pid, day)];
-    return m
-      ? sb.from('journees').upsert(markRow(pid, day, m), { onConflict: 'travailleur_id,jour' })
-      : sb.from('journees').delete().eq('travailleur_id', pid).eq('jour', day);
+// Write queries (pass them to run(), which executes them in order).
+export const queries = {
+  saveAttendance(data, workerId, day) {
+    const e = data.attendance[entryKey(workerId, day)];
+    return e
+      ? sb.from('attendance').upsert(attendanceRow(workerId, day, e), { onConflict: 'worker_id,day' })
+      : sb.from('attendance').delete().eq('worker_id', workerId).eq('day', day);
   },
-  insertPerson: p => sb.from('travailleurs').upsert({ id: p.id, nom: p.name, salaire_journalier: p.rate || 0 }),
-  updatePerson: p => sb.from('travailleurs').update({ nom: p.name, salaire_journalier: p.rate || 0 }).eq('id', p.id),
-  deletePerson: pid => sb.from('travailleurs').delete().eq('id', pid), // les journées suivent (on delete cascade)
-  // Les journées non payées suivent le nouveau salaire ; les journées payées gardent l'ancien.
-  rateUnpaid: (pid, rate) => sb.from('journees').update({ salaire_journalier: rate }).eq('travailleur_id', pid).eq('paye', false),
-  payDays: (pid, keys) => sb.from('journees').update({ paye: true }).eq('travailleur_id', pid).in('jour', keys).neq('statut', 'absent'),
+  insertWorker: w => sb.from('workers').upsert({ id: w.id, name: w.name, daily_rate: w.rate || 0 }),
+  updateWorker: w => sb.from('workers').update({ name: w.name, daily_rate: w.rate || 0 }).eq('id', w.id),
+  deleteWorker: workerId => sb.from('workers').delete().eq('id', workerId), // attendance follows (on delete cascade)
+  // Unpaid days follow the new rate; paid days keep the old one.
+  rateOfUnpaidDays: (workerId, rate) => sb.from('attendance').update({ daily_rate: rate }).eq('worker_id', workerId).eq('paid', false),
+  payDays: (workerId, keys) => sb.from('attendance').update({ paid: true }).eq('worker_id', workerId).in('day', keys).neq('status', 'absent'),
 };
 
-// Exécute des écritures dans l'ordre ; renvoie 'ok', 'auth' (session expirée) ou 'error'.
-export async function runQueries(queries) {
+// Runs writes in order; returns 'ok', 'auth' (session expired) or 'error'.
+export async function runQueries(list) {
   try {
-    for (const query of queries) {
+    for (const query of list) {
       const { error } = await query;
       if (error) throw error;
     }
@@ -47,13 +47,13 @@ export async function runQueries(queries) {
   }
 }
 
-// Historique : une page de lignes, les plus récentes d'abord, éventuellement pour une seule personne.
-export const H_PAGE = 50;
-export async function loadHistory(offset, travailleurId) {
-  let query = sb.from('historique').select('id, quand, objet, action, travailleur_nom, jour, detail')
-    .order('quand', { ascending: false }).order('id', { ascending: false })
-    .range(offset, offset + H_PAGE - 1);
-  if (travailleurId) query = query.eq('travailleur_id', travailleurId);
+// History: one page of rows, most recent first, optionally for a single worker.
+export const HISTORY_PAGE = 50;
+export async function loadHistory(offset, workerId) {
+  let query = sb.from('history').select('id, at, entity, action, worker_name, day, detail')
+    .order('at', { ascending: false }).order('id', { ascending: false })
+    .range(offset, offset + HISTORY_PAGE - 1);
+  if (workerId) query = query.eq('worker_id', workerId);
   const { data, error } = await query;
   if (error) throw error;
   return data;

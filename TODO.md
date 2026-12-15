@@ -1,19 +1,21 @@
-# À faire
+# To do
 
-Priorités : **P1** risque de perte ou d'erreur de données · **P2** confort / qualité · **P3** idées.
+Priorities: **P1** risk of losing or corrupting data · **P2** comfort / quality · **P3** ideas.
 
-## P1 — Fiabilité des données
-- [ ] **Écritures concurrentes** : deux touches rapides envoient deux requêtes en parallèle qui peuvent arriver dans le désordre (la base garde alors le mauvais état). Sérialiser les écritures (file d'attente).
-- [ ] **Hors ligne** : une écriture échouée recharge depuis la base et la saisie est perdue. Décider : file d'attente locale rejouée au retour du réseau, ou au minimum un message clair.
+## P1 — Data reliability
+- [ ] **Concurrent writes**: two quick taps send two requests in parallel that may arrive out of order (the database then keeps the wrong state). Serialize writes (queue).
+- [ ] **Offline**: a failed write reloads from the database and the entry is lost. Decide: local queue replayed when the network is back, or at least a clear message.
 
-## P2 — Qualité
-- [ ] La vue `totaux_travailleurs` existe mais n'est pas utilisée : l'utiliser ou la supprimer du schéma.
-- [ ] Session expirée : vérifier le comportement (retour au login sans perte de saisie).
+## P2 — Quality
+- [ ] The `worker_totals` view exists but is not used: use it or drop it from the schema.
+- [ ] Expired session: check the behaviour (back to sign-in without losing an entry).
+- [ ] Update the GitHub Actions to versions running on Node.js 24 (Node.js 20 is deprecated on runners).
 
-## P3 — Idées
-- [ ] (à compléter avec Abdel : besoins du chantier)
+## P3 — Ideas
+- [ ] (to be filled in with Abdel: needs on the building site)
 
-## Fait
-- [x] Import de fichier supprimé (il remplaçait toutes les données sans transaction) ; la sauvegarde JSON reste.
-- [x] Réécriture en React (Vite, JavaScript), parité stricte ; logique pure dans `src/lib/logique.js` testée avec Vitest ; commentaire périmé supprimé.
-- [x] Onglet Historique reporté en React (venu du commit eea83c1 fait en parallèle sur l'ancienne version).
+## Done
+- [x] Everything in the repository renamed and translated to English (files, code, database, docs); the interface stays in French.
+- [x] File import removed (it replaced all data without a transaction); the JSON backup stays.
+- [x] Rewritten in React (Vite, JavaScript), strict parity; pure logic in `src/lib/logic.js`, tested with Vitest.
+- [x] History tab ported to React (from commit eea83c1, made in parallel on the old version).

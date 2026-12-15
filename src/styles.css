@@ -1,5 +1,5 @@
 :root { --full:#2e7d4f; --half:#cf8a12; --abs:#b3261e; --pay:#14433a; --pay-bg:#e3efe9; --line:#e8dfd2; --muted:#6b6257; --dark:#2a2520; --bg:#f6f1e9;
-        /* Couleurs du thème : vert profond et terre cuite */
+        /* Theme colours: deep green and terracotta */
         --head:#14433a; --head-2:#21594d; --chip:#1b5045; --chip-text:#bcd6cc; --today:#e9b872;
         --accent:#c4561d; --accent-text:#fff; --card:#fffdf9; --soft:#efe8dc; --due-light:#ffb4a8; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -8,14 +8,14 @@ button { font:inherit; cursor:pointer; color:inherit; }
 input { font:inherit; font-size:16px; padding:14px; border:1px solid var(--line); border-radius:12px; width:100%; background:#fff; }
 .hidden { display:none !important; }
 
-/* Connexion */
+/* Sign-in */
 #login { max-width:380px; margin:0 auto; padding:18vh 20px 20px; }
 #login h1 { font-size:1.6rem; margin:0 0 24px; }
 #login input { margin-bottom:12px; }
 .primary { width:100%; padding:16px; border:0; border-radius:12px; background:var(--accent); color:var(--accent-text); font-weight:600; font-size:1rem; }
 .err { color:var(--abs); min-height:1.3em; margin:10px 0 0; }
 
-/* En-tête */
+/* Header */
 header { position:sticky; top:0; z-index:5; background:var(--head); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; }
 .top { display:flex; align-items:center; gap:8px; max-width:640px; margin:0 auto; }
 .top h1 { margin:0; font-size:1.05rem; flex:1; }
@@ -35,7 +35,7 @@ main { max-width:640px; margin:0 auto; padding:12px 12px calc(96px + env(safe-ar
 .daytitle { font-weight:600; margin:4px 2px 10px; text-transform:capitalize; display:flex; justify-content:space-between; align-items:baseline; }
 .daytitle small { font-weight:400; color:var(--muted); text-transform:none; }
 
-/* Carte personne */
+/* Worker card */
 .card { background:var(--card); border-radius:16px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
 .head { display:flex; align-items:center; gap:10px; }
 .head .who { flex:1; min-width:0; }
@@ -44,18 +44,18 @@ main { max-width:640px; margin:0 auto; padding:12px 12px calc(96px + env(safe-ar
 .edit { border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 10px; font-size:.85rem; color:var(--muted); }
 .choices { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
 .choices button { border:2px solid var(--line); background:#fff; border-radius:12px; padding:12px 4px; font-weight:600; font-size:.95rem; }
-.choices button[data-s=F].on { background:var(--full); border-color:var(--full); color:#fff; }
-.choices button[data-s=H].on { background:var(--half); border-color:var(--half); color:#fff; }
-.choices button[data-s=A].on { background:var(--abs); border-color:var(--abs); color:#fff; }
+.choices button[data-status=full].on { background:var(--full); border-color:var(--full); color:#fff; }
+.choices button[data-status=half].on { background:var(--half); border-color:var(--half); color:#fff; }
+.choices button[data-status=absent].on { background:var(--abs); border-color:var(--abs); color:#fff; }
 .paybtn { width:100%; margin-top:8px; border:2px dashed var(--line); background:#fff; border-radius:12px; padding:10px; font-weight:600; color:var(--muted); }
 .paybtn.on { border:2px solid var(--pay); background:var(--pay-bg); color:var(--pay); }
 .paybtn:disabled { opacity:.45; }
 .strip { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:12px; }
 .strip button { border:0; border-radius:8px; height:30px; background:var(--soft); font-size:.78rem; font-weight:700; color:#fff; position:relative; }
-.strip button.F { background:var(--full); } .strip button.H { background:var(--half); } .strip button.A { background:var(--abs); }
+.strip button.full { background:var(--full); } .strip button.half { background:var(--half); } .strip button.absent { background:var(--abs); }
 .strip button.sel { outline:2px solid var(--dark); outline-offset:1px; }
-.strip button.P::after { content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:#fff; }
-.strip button:not(.F):not(.H):not(.A) { color:var(--muted); font-weight:400; }
+.strip button.paid::after { content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:#fff; }
+.strip button:not(.full):not(.half):not(.absent) { color:var(--muted); font-weight:400; }
 .sums { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:12px; text-align:center; }
 .sums div { background:var(--bg); border-radius:10px; padding:6px 2px; }
 .sums small { display:block; color:var(--muted); font-size:.72rem; }
@@ -64,14 +64,14 @@ main { max-width:640px; margin:0 auto; padding:12px 12px calc(96px + env(safe-ar
 .due { color:var(--abs); }
 .empty { text-align:center; color:var(--muted); padding:40px 20px; }
 
-/* Barre du bas */
+/* Bottom bar */
 nav { position:fixed; bottom:0; left:0; right:0; z-index:5; background:#fff; border-top:1px solid var(--line); display:flex; padding-bottom:env(safe-area-inset-bottom); }
 nav button { flex:1; border:0; background:none; padding:10px 0 12px; font-size:.8rem; color:var(--muted); }
 nav button span { display:block; font-size:1.3rem; }
 nav button.sel { color:var(--accent); font-weight:600; }
 .fab { position:fixed; right:16px; bottom:calc(78px + env(safe-area-inset-bottom)); z-index:6; width:58px; height:58px; border-radius:50%; border:0; background:var(--accent); color:var(--accent-text); font-size:1.8rem; box-shadow:0 4px 12px rgba(0,0,0,.25); }
 
-/* Totaux */
+/* Totals */
 .tot-row { display:flex; justify-content:space-between; align-items:center; }
 .tot-row b { font-size:1.05rem; }
 .grand { background:var(--head); color:#fff; }
@@ -79,7 +79,7 @@ nav button.sel { color:var(--accent); font-weight:600; }
 .grand .sums small { color:var(--chip-text); }
 .grand .due { color:var(--due-light); }
 
-/* Fenêtres */
+/* Dialogs */
 dialog { border:0; border-radius:20px 20px 0 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); width:100%; max-width:640px; margin:auto auto 0; }
 dialog::backdrop { background:rgba(0,0,0,.4); }
 dialog h2 { margin:0 0 12px; font-size:1.15rem; }
@@ -90,15 +90,15 @@ dialog .actions { display:grid; gap:8px; margin-top:18px; }
 #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(150px + env(safe-area-inset-bottom)); background:var(--dark); color:#fff; padding:8px 14px; border-radius:99px; font-size:.85rem; z-index:9; opacity:0; transition:opacity .2s; pointer-events:none; }
 #toast.show { opacity:.92; }
 
-/* Historique */
+/* History */
 .h-day { font-weight:600; margin:16px 2px 8px; text-transform:capitalize; color:var(--muted); font-size:.85rem; }
 .h-filter + .h-group .h-day { margin-top:4px; }
 .h-item { display:flex; gap:10px; align-items:flex-start; background:var(--card); border-radius:12px; padding:10px 12px; margin-bottom:6px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
-.h-ico { width:28px; height:28px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:.85rem; color:#fff; background:var(--head-2); }
-.h-ico.ajout { background:var(--full); } .h-ico.suppression { background:var(--abs); } .h-ico.modification { background:var(--half); }
-.h-txt { flex:1; min-width:0; }
-.h-txt b { font-size:.95rem; }
-.h-txt small { display:block; color:var(--muted); font-size:.78rem; margin-top:2px; }
-.h-txt p { margin:2px 0 0; font-size:.9rem; }
+.h-icon { width:28px; height:28px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:.85rem; color:#fff; background:var(--head-2); }
+.h-icon.insert { background:var(--full); } .h-icon.delete { background:var(--abs); } .h-icon.update { background:var(--half); }
+.h-text { flex:1; min-width:0; }
+.h-text b { font-size:.95rem; }
+.h-text small { display:block; color:var(--muted); font-size:.78rem; margin-top:2px; }
+.h-text p { margin:2px 0 0; font-size:.9rem; }
 .h-filter { margin-bottom:10px; }
 select { font:inherit; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:12px; width:100%; background:#fff; color:var(--dark); }
