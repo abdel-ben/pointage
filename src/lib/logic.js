@@ -1,15 +1,19 @@
 // Pure logic (no React, no Supabase): weeks, totals, conversions, data changes, CSV export.
 //
 // In-memory data: { workers: [{id, name, rate}], projects: [{id, name, workerIds: [workerId]}],
-//                   attendance: { "workerId|YYYY-MM-DD": {status: 'full'|'half'|'absent', paid: bool, rate: number, project: projectId} } }
+//                   attendance: { "workerId|YYYY-MM-DD": {status: 'full'|'half'|'absent'|'off', paid: bool, rate: number, project: projectId} } }
 // "rate" is copied into each attendance day: changing a worker's rate does not change days already paid.
 // Projects: a worker can be attached to several projects (workerIds), but one day of one worker
 // belongs to ONE project (a worker is not split across projects on the same day).
 // Every function that changes data returns new objects (no mutation), for React.
 
-export const STATUSES = ['full', 'half', 'absent'];
-export const DAY_VALUE = { full: 1, half: 0.5, absent: 0 };
-export const SHORT_LABEL = { full: 'C', half: '½', absent: 'A' }; // shown in the week strip (French UI)
+// 'absent': expected but did not come; 'off': rest day (nobody expected them: day off, public holiday, site closed).
+// Both are worth 0 and can never be paid (also a database constraint).
+export const STATUSES = ['full', 'half', 'absent', 'off'];
+export const DAY_VALUE = { full: 1, half: 0.5, absent: 0, off: 0 };
+export const SHORT_LABEL = { full: 'C', half: '½', absent: 'A', off: 'R' }; // shown in the week strip and CSV (French UI)
+// Worked day: counts as present and can be paid.
+export const isWorked = status => status === 'full' || status === 'half';
 export const EMPTY = { workers: [], projects: [], attendance: {} };
 
 const pad = n => String(n).padStart(2, '0');
@@ -80,25 +84,25 @@ export const detachWorker = (data, projectId, workerId) =>
 export function projectSummary(data, projectId, day) {
   const p = findProject(data, projectId), ids = p ? p.workerIds : [];
   const present = Object.entries(data.attendance).filter(([k, e]) =>
-    k.endsWith('|' + day) && e.project === projectId && e.status !== 'absent').length;
+    k.endsWith('|' + day) && e.project === projectId && isWorked(e.status)).length;
   return { workers: ids.length, present, remaining: teamTotals(data, projectId).remaining };
 }
 
 // ---------- Changes ----------
-// Tapping a status: tapping the same one again clears the day; switching to "absent" removes the payment.
+// Tapping a status: tapping the same one again clears the day; switching to "absent" or "off" removes the payment.
 // The day goes to projectId (the selected project): tapping a status on a day recorded under another
 // project moves it to the selected one (one project per worker per day) instead of clearing it.
 export function setStatus(data, worker, day, status, projectId) {
   const key = entryKey(worker.id, day), e = data.attendance[key], attendance = { ...data.attendance };
   if (e && e.status === status && e.project === projectId) delete attendance[key];
-  else if (e) attendance[key] = { ...e, status, paid: status === 'absent' ? false : e.paid, project: projectId };
+  else if (e) attendance[key] = { ...e, status, paid: isWorked(status) && e.paid, project: projectId };
   else attendance[key] = { status, paid: false, rate: worker.rate || 0, project: projectId };
   return { ...data, attendance };
 }
-// Toggle paid / unpaid (not possible for an absence or an empty day); returns null when there is nothing to do.
+// Toggle paid / unpaid (not possible for an absence, a rest day or an empty day); returns null when there is nothing to do.
 export function togglePaid(data, workerId, day) {
   const key = entryKey(workerId, day), e = data.attendance[key];
-  if (!e || e.status === 'absent') return null;
+  if (!e || !isWorked(e.status)) return null;
   return { ...data, attendance: { ...data.attendance, [key]: { ...e, paid: !e.paid } } };
 }
 export const addWorker = (data, worker) => ({ ...data, workers: [...data.workers, worker] });
@@ -119,7 +123,7 @@ export function updateWorker(data, workerId, name, rate) {
 // Mark as paid every worked day among the given days.
 export function payDays(data, workerId, keys) {
   const attendance = { ...data.attendance };
-  for (const k of keys) { const key = entryKey(workerId, k), e = attendance[key]; if (e && e.status !== 'absent') attendance[key] = { ...e, paid: true }; }
+  for (const k of keys) { const key = entryKey(workerId, k), e = attendance[key]; if (e && isWorked(e.status)) attendance[key] = { ...e, paid: true }; }
   return { ...data, attendance };
 }
 
