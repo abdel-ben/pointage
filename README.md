@@ -1,39 +1,32 @@
 # Pointage chantier
 
-Application de présence et de paie journalière, protégée par login et mot de passe, pour un seul utilisateur.
+Application de présence et de paie journalière (en MAD), utilisable sur téléphone et installable (PWA).
+Interface hébergée sur **GitHub Pages**, login et données sur **Supabase** (gratuit).
 
 ## Ce qu'elle fait
-- Tableau d'une semaine (lundi → dimanche) : une ligne par personne, une colonne par jour.
-- Chaque case : **C** journée complète, **½** demi-journée, **A** absent.
+- Une semaine à la fois. Pour chaque personne et chaque jour : **Journée**, **½ journée** ou **Absent**.
 - Salaire journalier par personne. Une demi-journée compte pour la moitié.
-- Chaque journée peut être marquée **payée** ou non (bouton « Payé / non payé », ou « Marquer la semaine payée » dans la fiche de la personne).
-- Totaux par personne pour la semaine affichée (jours, dû, payé, reste) et total général sur toutes les semaines.
-- Export CSV de la semaine (s'ouvre dans Excel).
-- Si vous changez un salaire, les journées non payées suivent le nouveau salaire. Les journées déjà payées gardent l'ancien.
+- Chaque journée peut être marquée **payée**, ou toute la semaine d'un coup depuis la fiche de la personne.
+- Totaux par personne : dû, payé, reste à payer (semaine et toutes semaines).
+- Export CSV de la semaine, sauvegarde et import de toutes les données en fichier.
+- Si vous changez un salaire, les journées non payées suivent le nouveau salaire ; les journées payées gardent l'ancien.
 
-## Lancer l'application sur votre ordinateur
-1. Installez Node.js (version 18 ou plus) depuis https://nodejs.org
-2. Ouvrez un terminal dans ce dossier.
-3. Créez votre compte (une seule fois) :
-   ```
-   node server.js init
-   ```
-4. Démarrez :
-   ```
-   node server.js
-   ```
-5. Ouvrez http://localhost:3000 dans le navigateur.
+## Mise en place (une seule fois)
 
-Depuis votre téléphone, sur le même wifi : ouvrez `http://ADRESSE-IP-DE-L-ORDINATEUR:3000`.
+### 1. Supabase
+1. Créez un compte et un projet sur https://supabase.com (offre gratuite).
+2. **SQL Editor** : collez le contenu de `supabase.sql`, puis **Run**.
+3. **Authentication > Users > Add user** : créez votre compte (e-mail + mot de passe), en cochant « Auto confirm ».
+4. **Authentication > Sign In / Providers** : désactivez « Allow new users to sign up », pour que personne d'autre ne puisse créer de compte.
+5. **Project Settings > API** : copiez « Project URL » et la clé « anon public ».
 
-## Accès depuis n'importe où (chantier, 4G)
-Il faut installer l'application chez un hébergeur (un petit serveur VPS ou un service comme Render ou Railway).
-- Donnez le login et le mot de passe par les variables `APP_LOGIN` et `APP_PASSWORD` (pas besoin de `init`).
-- Mettez `HTTPS=1` quand le site est servi en https.
-- `DATA_DIR` choisit le dossier où sont gardées les données (il doit être conservé entre les redémarrages).
-- `PORT` choisit le port (3000 par défaut).
+### 2. Configuration
+Ouvrez `docs/config.js` et collez l'URL et la clé « anon ». Cette clé peut être publique : ce sont les règles de la base (`supabase.sql`) qui protègent vos données.
 
-## Données
-Tout est dans le dossier `donnees/` :
-- `pointage.json` : personnes, journées, paiements. **Copiez ce fichier régulièrement pour avoir une sauvegarde.**
-- `compte.json` : votre login et votre mot de passe chiffré. Pour changer de mot de passe, relancez `node server.js init`.
+### 3. GitHub Pages
+Dans le dépôt : **Settings > Pages**, source « Deploy from a branch », branche `main`, dossier `/docs`.
+L'application sera à l'adresse `https://abdel-ben.github.io/pointage/`.
+(Avec un compte GitHub gratuit, Pages exige un dépôt public.)
+
+## Reprendre les anciennes données
+Si vous aviez utilisé la version avec serveur, votre fichier `donnees/pointage.json` peut être importé : menu **⋯ > Importer des données (fichier)**.

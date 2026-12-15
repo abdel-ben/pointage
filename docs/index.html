@@ -8,9 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pointage">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Pointage chantier</title>
 <style>
   :root { --full:#2e7d4f; --half:#cf8a12; --abs:#b3261e; --pay:#14433a; --pay-bg:#e3efe9; --line:#e8dfd2; --muted:#6b6257; --dark:#2a2520; --bg:#f6f1e9;
@@ -110,7 +110,7 @@
 
 <form id="login" class="hidden">
   <h1>Pointage chantier</h1>
-  <input id="lLogin" placeholder="Login" autocomplete="username" autocapitalize="none" required>
+  <input id="lLogin" type="email" placeholder="E-mail" autocomplete="username" autocapitalize="none" required>
   <input id="lPass" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
   <button class="primary" type="submit">Se connecter</button>
   <p class="err" id="lErr"></p>
@@ -163,6 +163,8 @@
     <div class="actions">
       <button class="ghost hidden" value="install" id="installBtn">Installer l'application</button>
       <button class="ghost" value="csv">Exporter la semaine (CSV)</button>
+      <button class="ghost" value="backup">Sauvegarder toutes les données (fichier)</button>
+      <button class="ghost" value="import">Importer des données (fichier)</button>
       <button class="ghost" value="today">Revenir à aujourd'hui</button>
       <button class="ghost danger" value="logout">Se déconnecter</button>
       <button class="ghost" value="cancel">Fermer</button>
@@ -171,7 +173,10 @@
 </dialog>
 
 <div id="toast"></div>
+<input type="file" id="importFile" accept=".json,application/json" class="hidden">
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
 <script>
 // Données : { people:[{id,name,rate}], marks:{ "idPersonne|AAAA-MM-JJ": {s:"F"|"H"|"A", paid:bool, rate:number} } }
 // "rate" est copié dans chaque journée : changer un salaire ne modifie pas les journées déjà payées.
@@ -185,35 +190,40 @@ const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const $ = id => document.getElementById(id);
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 1600); }
 
-// ---------- Serveur ----------
-async function api(method, url, data) {
-  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' },
-    body: data === undefined ? undefined : JSON.stringify(data) });
-  if (r.status === 401 && url !== '/api/login') { showLogin(); throw new Error('déconnecté'); }
-  return r;
-}
+// ---------- Supabase (login et données en ligne) ----------
+// Une seule ligne par utilisateur dans la table "pointage" : { user_id, data }.
+const CFG = window.POINTAGE_CONFIG || {};
+const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase
+  ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+let userId = null;
+
 let saveTimer;
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    try { const r = await api('PUT', '/api/data', db); if (!r.ok) toast('Erreur d\'enregistrement'); }
-    catch { toast('Pas de connexion : non enregistré'); }
+    try {
+      const { error } = await sb.from('pointage').upsert({ user_id: userId, data: db, updated_at: new Date().toISOString() });
+      if (error) { if (error.code === 'PGRST301' || /JWT/i.test(error.message)) showLogin(); toast('Erreur d\'enregistrement'); }
+    } catch { toast('Pas de connexion : non enregistré'); }
   }, 300);
 }
 function showLogin() { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); }
 async function start() {
-  let r;
-  try { r = await fetch('/api/data'); }
-  catch { toast('Pas de connexion au serveur'); setTimeout(start, 5000); return; } // hors ligne : on réessaie
-  if (r.status === 401) return showLogin();
-  db = await r.json();
+  if (!sb) { showLogin(); $('lErr').textContent = 'Configuration Supabase manquante (fichier config.js).'; return; }
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return showLogin();
+  userId = session.user.id;
+  const { data, error } = await sb.from('pointage').select('data').eq('user_id', userId).maybeSingle();
+  if (error) { toast('Pas de connexion au serveur'); setTimeout(start, 5000); return; } // hors ligne : on réessaie
+  db = data && data.data && Array.isArray(data.data.people) ? data.data : { people: [], marks: {} };
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   render();
 }
 $('login').addEventListener('submit', async e => {
   e.preventDefault(); $('lErr').textContent = '';
-  const r = await api('POST', '/api/login', { login: $('lLogin').value.trim(), password: $('lPass').value });
-  if (!r.ok) { $('lErr').textContent = (await r.json()).error; return; }
+  if (!sb) { $('lErr').textContent = 'Configuration Supabase manquante (fichier config.js).'; return; }
+  const { error } = await sb.auth.signInWithPassword({ email: $('lLogin').value.trim(), password: $('lPass').value });
+  if (error) { $('lErr').textContent = 'E-mail ou mot de passe incorrect.'; return; }
   $('lPass').value = ''; start();
 });
 
@@ -372,7 +382,9 @@ $('dlgMenu').addEventListener('close', async () => {
   const a = $('dlgMenu').returnValue;
   if (a === 'csv') exportCsv();
   if (a === 'today') { monday = mondayOf(now); selIdx = (now.getDay() + 6) % 7; render(); }
-  if (a === 'logout') { await api('POST', '/api/logout'); showLogin(); }
+  if (a === 'logout') { await sb.auth.signOut(); userId = null; db = { people: [], marks: {} }; showLogin(); }
+  if (a === 'backup') backupJson();
+  if (a === 'import') $('importFile').click();
   if (a === 'install' && installPrompt) {
     installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $('installBtn').classList.add('hidden');
   }
@@ -382,7 +394,23 @@ $('dlgMenu').addEventListener('close', async () => {
 let installPrompt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('installBtn').classList.remove('hidden'); });
 window.addEventListener('appinstalled', () => { installPrompt = null; $('installBtn').classList.add('hidden'); toast('Application installée'); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// ---------- Sauvegarde / import ----------
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+function backupJson() { download(`pointage-sauvegarde-${todayKey}.json`, JSON.stringify(db, null, 1), 'application/json'); }
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || !Array.isArray(d.people) || typeof d.marks !== 'object') throw 0;
+    if (!confirm(`Remplacer les données actuelles par ce fichier (${d.people.length} personnes) ?`)) return;
+    db = d; save(); render(); toast('Données importées');
+  } catch { toast('Fichier non reconnu'); }
+});
 
 function exportCsv() {
   const ds = days(), keys = ds.map(x => x.key), q = v => `"${String(v).replace(/"/g, '""')}"`;
