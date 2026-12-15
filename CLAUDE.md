@@ -37,7 +37,7 @@ npm run preview # sert dist/ (avec service worker)
 ```
 
 ## Règles
-- **Ne jamais pousser sur GitHub sans accord explicite d'Abdel** (un push sur `main` publie le site).
+- **Chaque modification passe par sa propre branche et une pull request** (titre et description en français). Pousser la branche pour ouvrir la PR est attendu ; **ne jamais pousser directement sur `main` ni fusionner une PR sans accord explicite d'Abdel** (`main` publie le site).
 - Ne pas lire ni versionner `donnees/` (anciennes données personnelles) ni `.env.local`.
-- Une tâche à la fois, prise dans `TODO.md` ; la cocher / la déplacer quand elle est faite, commit local en français.
+- Une tâche à la fois, prise dans `TODO.md` ; la cocher / la déplacer dans la même PR.
 - `npm test` et `npm run build` doivent passer avant chaque commit ; vérifier l'interface dans le navigateur (vue mobile).
