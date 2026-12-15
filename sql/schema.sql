@@ -1,0 +1,57 @@
+-- Database schema (paste into Supabase > SQL Editor, then "Run").
+-- Two related tables: a worker has many attendance days.
+-- Each signed-in user only sees and changes their own rows (RLS).
+-- Run sql/history.sql afterwards for the action history.
+
+create table if not exists public.workers (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name       text not null constraint workers_name_check check (length(trim(name)) > 0),
+  daily_rate numeric(10,2) not null default 0 constraint workers_daily_rate_check check (daily_rate >= 0),  -- in MAD
+  created_at timestamptz not null default now()
+);
+create index if not exists workers_user_idx on public.workers (user_id);
+
+create table if not exists public.attendance (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  worker_id  uuid not null references public.workers (id) on delete cascade,
+  day        date not null,
+  status     text not null constraint attendance_status_check check (status in ('full', 'half', 'absent')),
+  paid       boolean not null default false,
+  -- daily rate at the time of the entry: changing a worker's rate does not touch days already paid
+  daily_rate numeric(10,2) not null default 0 constraint attendance_daily_rate_check check (daily_rate >= 0),
+  updated_at timestamptz not null default now(),
+  unique (worker_id, day),
+  constraint attendance_absent_not_paid check (not (paid and status = 'absent'))
+);
+create index if not exists attendance_user_day_idx on public.attendance (user_id, day);
+
+-- Totals per worker (days, owed, paid), computed by the database
+create or replace view public.worker_totals with (security_invoker = true) as
+select w.id as worker_id, w.name, w.daily_rate,
+       coalesce(sum(case a.status when 'full' then 1 when 'half' then 0.5 else 0 end), 0) as days,
+       coalesce(sum(case a.status when 'full' then 1 when 'half' then 0.5 else 0 end * a.daily_rate), 0) as owed,
+       coalesce(sum(case when a.paid then case a.status when 'full' then 1 when 'half' then 0.5 else 0 end * a.daily_rate else 0 end), 0) as paid
+from public.workers w
+left join public.attendance a on a.worker_id = w.id
+group by w.id;
+
+-- Security: everyone only gets their own rows
+alter table public.workers    enable row level security;
+alter table public.attendance enable row level security;
+
+drop policy if exists "workers: own rows" on public.workers;
+create policy "workers: own rows" on public.workers
+  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "attendance: own rows" on public.attendance;
+create policy "attendance: own rows" on public.attendance
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id
+              and exists (select 1 from public.workers w where w.id = worker_id and w.user_id = auth.uid()));
+
+-- Recent Supabase projects do not expose new tables automatically
+grant select, insert, update, delete on public.workers, public.attendance to authenticated;
+grant select on public.worker_totals to authenticated;

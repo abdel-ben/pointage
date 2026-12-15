@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { sb, load, q, runQueries } from './lib/supabase.js';
-import { VIDE, keyOf, mondayOf, dayIndex, addDays, weekDays, chooseStatus, togglePaid, addPerson, removePerson,
-         updatePerson, payDays, weekCsv } from './lib/logique.js';
-import Login from './composants/Login.jsx';
-import EnTete from './composants/EnTete.jsx';
-import VueJour from './composants/VueJour.jsx';
-import VueTotaux from './composants/VueTotaux.jsx';
-import VueHistorique from './composants/VueHistorique.jsx';
-import DialoguePersonne from './composants/DialoguePersonne.jsx';
-import DialogueMenu from './composants/DialogueMenu.jsx';
-import { Toast, useToast } from './composants/Toast.jsx';
+import { sb, load, queries, runQueries } from './lib/supabase.js';
+import { EMPTY, dateKey, entryKey, mondayOf, dayIndex, addDays, weekDays, setStatus, togglePaid, addWorker, removeWorker,
+         updateWorker, payDays, weekCsv } from './lib/logic.js';
+import Login from './components/Login.jsx';
+import Header from './components/Header.jsx';
+import DayView from './components/DayView.jsx';
+import TotalsView from './components/TotalsView.jsx';
+import HistoryView from './components/HistoryView.jsx';
+import WorkerDialog from './components/WorkerDialog.jsx';
+import MenuDialog from './components/MenuDialog.jsx';
+import { Toast, useToast } from './components/Toast.jsx';
 
-const now = new Date(), todayKey = keyOf(now);
+const now = new Date(), todayKey = dateKey(now);
 
 function download(name, text, type) {
   const a = document.createElement('a');
@@ -19,20 +19,20 @@ function download(name, text, type) {
 }
 
 export default function App() {
-  const [phase, setPhase] = useState('demarrage');   // demarrage | login | app
+  const [phase, setPhase] = useState('starting');      // starting | login | app
   const [loginError, setLoginError] = useState('');
-  const [db, setDb] = useState(VIDE);
+  const [data, setData] = useState(EMPTY);
   const [monday, setMonday] = useState(() => mondayOf(now));
-  const [selIdx, setSelIdx] = useState(dayIndex(now));
-  const [view, setView] = useState('vJour');
-  const [histoWho, setHistoWho] = useState('');      // filtre de l'historique (gardé entre deux visites)
-  const [editing, setEditing] = useState(false);       // false = fermé, null = nouvelle personne, sinon la personne
+  const [selectedIndex, setSelectedIndex] = useState(dayIndex(now));
+  const [view, setView] = useState('day');              // day | totals | history
+  const [historyWorkerId, setHistoryWorkerId] = useState('');  // history filter (kept between visits)
+  const [editing, setEditing] = useState(false);       // false = closed, null = new worker, otherwise the worker
   const [menuOpen, setMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [toast, showToast] = useToast();
 
   const days = useMemo(() => weekDays(monday), [monday]);
-  const sel = days[selIdx];
+  const selected = days[selectedIndex];
 
   const showLogin = useCallback(msg => { setLoginError(msg || ''); setPhase('login'); }, []);
 
@@ -40,24 +40,24 @@ export default function App() {
     if (!sb) return showLogin('Configuration Supabase manquante (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).');
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return showLogin();
-    try { setDb(await load()); }
-    catch { showToast('Pas de connexion au serveur'); setTimeout(start, 5000); return; } // hors ligne : on réessaie
+    try { setData(await load()); }
+    catch { showToast('Pas de connexion au serveur'); setTimeout(start, 5000); return; } // offline: try again
     setPhase('app');
   }, [showLogin, showToast]);
 
   useEffect(() => { start(); }, [start]);
 
-  // Exécute une écriture ; en cas d'échec, prévient et recharge depuis la base pour rester juste.
-  const run = useCallback(async (...queries) => {
-    const r = await runQueries(queries);
-    if (r === 'auth') return showLogin();
-    if (r === 'error') {
+  // Runs writes; on failure, warns and reloads from the database to stay accurate.
+  const run = useCallback(async (...list) => {
+    const result = await runQueries(list);
+    if (result === 'auth') return showLogin();
+    if (result === 'error') {
       showToast(navigator.onLine === false ? 'Pas de connexion : non enregistré' : 'Erreur d\'enregistrement');
-      try { setDb(await load()); } catch { /* on garde l'affichage actuel */ }
+      try { setData(await load()); } catch { /* keep what is displayed */ }
     }
   }, [showLogin, showToast]);
 
-  // ---------- Application installable (PWA) ----------
+  // ---------- Installable app (PWA) ----------
   useEffect(() => {
     const before = e => { e.preventDefault(); setInstallPrompt(e); };
     const installed = () => { setInstallPrompt(null); showToast('Application installée'); };
@@ -66,81 +66,81 @@ export default function App() {
     return () => { window.removeEventListener('beforeinstallprompt', before); window.removeEventListener('appinstalled', installed); };
   }, [showToast]);
 
-  // ---------- Saisie ----------
-  function onChoose(p, s) {
-    const next = chooseStatus(db, p, sel.key, s);
-    setDb(next);
+  // ---------- Attendance entry ----------
+  function onSetStatus(worker, status) {
+    const next = setStatus(data, worker, selected.key, status);
+    setData(next);
     if (navigator.vibrate) navigator.vibrate(15);
-    run(q.saveMark(next, p.id, sel.key));
+    run(queries.saveAttendance(next, worker.id, selected.key));
   }
-  function onTogglePaid(p) {
-    const next = togglePaid(db, p.id, sel.key);
+  function onTogglePaid(worker) {
+    const next = togglePaid(data, worker.id, selected.key);
     if (!next) return;
-    setDb(next);
-    showToast(next.marks[p.id + '|' + sel.key].paid ? 'Journée payée' : 'Journée non payée');
-    run(q.saveMark(next, p.id, sel.key));
+    setData(next);
+    showToast(next.attendance[entryKey(worker.id, selected.key)].paid ? 'Journée payée' : 'Journée non payée');
+    run(queries.saveAttendance(next, worker.id, selected.key));
   }
 
-  // ---------- Fiche personne ----------
-  function onPersonClose(action, name, rate) {
-    const p = editing; setEditing(false);
+  // ---------- Worker dialog ----------
+  function onWorkerDialogClose(action, name, rate) {
+    const worker = editing; setEditing(false);
     if (!action || action === 'cancel') return;
-    if (!p) {
+    if (!worker) {
       if (!name) return;
-      const np = { id: crypto.randomUUID(), name, rate };
-      setDb(addPerson(db, np)); run(q.insertPerson(np));
+      const created = { id: crypto.randomUUID(), name, rate };
+      setData(addWorker(data, created)); run(queries.insertWorker(created));
       showToast('Personne ajoutée'); return;
     }
-    if (action === 'del') {
-      if (!confirm(`Supprimer ${p.name} et toutes ses journées ?`)) return;
-      setDb(removePerson(db, p.id)); run(q.deletePerson(p.id));
+    if (action === 'delete') {
+      if (!confirm(`Supprimer ${worker.name} et toutes ses journées ?`)) return;
+      setData(removeWorker(data, worker.id)); run(queries.deleteWorker(worker.id));
       return;
     }
-    let next = updatePerson(db, p.id, name, rate);
-    const np = next.people.find(x => x.id === p.id);
-    const writes = [q.updatePerson(np)];
-    if (rate !== (p.rate || 0)) writes.push(q.rateUnpaid(p.id, rate));
-    if (action === 'paywk') {
+    let next = updateWorker(data, worker.id, name, rate);
+    const updated = next.workers.find(x => x.id === worker.id);
+    const writes = [queries.updateWorker(updated)];
+    if (rate !== (worker.rate || 0)) writes.push(queries.rateOfUnpaidDays(worker.id, rate));
+    if (action === 'payWeek') {
       const keys = days.map(x => x.key);
-      next = payDays(next, p.id, keys);
-      writes.push(q.payDays(p.id, keys));
+      next = payDays(next, worker.id, keys);
+      writes.push(queries.payDays(worker.id, keys));
       showToast('Semaine payée');
     }
-    setDb(next); run(...writes);
+    setData(next); run(...writes);
   }
 
   // ---------- Menu ----------
-  async function onMenuClose(a) {
+  async function onMenuClose(action) {
     setMenuOpen(false);
-    if (a === 'csv') download(`pointage-semaine-${days[0].key}.csv`, weekCsv(db, days), 'text/csv;charset=utf-8');
-    if (a === 'today') { setMonday(mondayOf(now)); setSelIdx(dayIndex(now)); }
-    if (a === 'logout') { await sb.auth.signOut(); setDb(VIDE); showLogin(); }
-    if (a === 'backup') download(`pointage-sauvegarde-${todayKey}.json`, JSON.stringify(db, null, 1), 'application/json');
-    if (a === 'install' && installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null); }
+    if (action === 'csv') download(`pointage-semaine-${days[0].key}.csv`, weekCsv(data, days), 'text/csv;charset=utf-8');
+    if (action === 'today') { setMonday(mondayOf(now)); setSelectedIndex(dayIndex(now)); }
+    if (action === 'logout') { await sb.auth.signOut(); setData(EMPTY); showLogin(); }
+    if (action === 'backup') download(`pointage-sauvegarde-${todayKey}.json`, JSON.stringify(data, null, 1), 'application/json');
+    if (action === 'install' && installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null); }
   }
   function onView(v) { setView(v); window.scrollTo(0, 0); }
 
   return <>
     {phase === 'login' && <Login error={loginError} onLoggedIn={start} />}
     {phase === 'app' && <div id="app">
-      <EnTete days={days} selIdx={selIdx} todayKey={todayKey} showDays={view === 'vJour'} showWeek={view !== 'vHisto'}
-              onShift={n => setMonday(addDays(monday, n))} onSelect={setSelIdx} onMenu={() => setMenuOpen(true)} />
+      <Header days={days} selectedIndex={selectedIndex} todayKey={todayKey} showDays={view === 'day'} showWeek={view !== 'history'}
+              onShift={n => setMonday(addDays(monday, n))} onSelect={setSelectedIndex} onMenu={() => setMenuOpen(true)} />
       <main>
-        {view === 'vJour' && <VueJour db={db} days={days} selIdx={selIdx} onChoose={onChoose} onTogglePaid={onTogglePaid}
-                                      onEdit={p => setEditing(p)} onSelect={setSelIdx} />}
-        {view === 'vTotaux' && <VueTotaux db={db} />}
-        {view === 'vHisto' && <VueHistorique people={db.people} todayKey={todayKey} onWho={setHistoWho}
-                                             who={db.people.some(p => p.id === histoWho) ? histoWho : ''} />}
+        {view === 'day' && <DayView data={data} days={days} selectedIndex={selectedIndex} onSetStatus={onSetStatus}
+                                    onTogglePaid={onTogglePaid} onEdit={w => setEditing(w)} onSelect={setSelectedIndex} />}
+        {view === 'totals' && <TotalsView data={data} />}
+        {view === 'history' && <HistoryView workers={data.workers} todayKey={todayKey} onWorkerId={setHistoryWorkerId}
+                                            workerId={data.workers.some(w => w.id === historyWorkerId) ? historyWorkerId : ''} />}
       </main>
-      {view === 'vJour' && <button className="fab" aria-label="Ajouter une personne" onClick={() => setEditing(null)}>+</button>}
+      {view === 'day' && <button className="fab" aria-label="Ajouter une personne" onClick={() => setEditing(null)}>+</button>}
       <nav>
-        <button className={view === 'vJour' ? 'sel' : ''} onClick={() => onView('vJour')}><span>📋</span>Pointage</button>
-        <button className={view === 'vTotaux' ? 'sel' : ''} onClick={() => onView('vTotaux')}><span>💰</span>Totaux</button>
-        <button className={view === 'vHisto' ? 'sel' : ''} onClick={() => onView('vHisto')}><span>🕘</span>Historique</button>
+        <button className={view === 'day' ? 'sel' : ''} onClick={() => onView('day')}><span>📋</span>Pointage</button>
+        <button className={view === 'totals' ? 'sel' : ''} onClick={() => onView('totals')}><span>💰</span>Totaux</button>
+        <button className={view === 'history' ? 'sel' : ''} onClick={() => onView('history')}><span>🕘</span>Historique</button>
       </nav>
     </div>}
-    {editing !== false && <DialoguePersonne person={editing} onClose={onPersonClose} />}
-    {menuOpen && <DialogueMenu canInstall={!!installPrompt} onClose={onMenuClose} />}
+    {editing !== false && <WorkerDialog worker={editing} onClose={onWorkerDialogClose} />}
+    {menuOpen && <MenuDialog canInstall={!!installPrompt} onClose={onMenuClose} />}
     <Toast toast={toast} />
   </>;
 }

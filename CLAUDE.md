@@ -1,44 +1,48 @@
 # Pointage chantier
 
-Application de présence et de paie journalière (MAD) pour une équipe de chantier, pensée pour le téléphone (PWA).
-Utilisateur unique : Abdel. Langue de l'interface, du code (commentaires) et des commits : **français**.
+Attendance and daily pay tracking (MAD) for a building-site team, made for phones (PWA).
+Single user: Abdel.
+
+## Languages
+- **Everything in the repository is in English**: file names, functions, variables, database tables/views/columns and stored values, code comments, README/CLAUDE.md/TODO, commit messages, PR titles and bodies.
+- **The app's interface stays in French**: every string shown to the user (labels, toasts, dialogs, CSV headers, history `detail` text written by the database).
+- Conversation with Abdel is in French.
 
 ## Architecture
-React 19 + Vite, en **JavaScript** (pas de TypeScript), CSS simple (pas de framework de style).
-- `src/lib/logique.js` : toute la logique pure (semaines, totaux, conversions base ↔ mémoire, modifications, CSV).
-  Fonctions sans effet de bord qui renvoient de nouveaux objets. **Toute règle métier va ici, avec son test** dans `logique.test.js` (Vitest).
-- `src/lib/supabase.js` : client Supabase, `load()`, requêtes d'écriture (`q.*`) et `runQueries()`.
-- `src/App.jsx` : état (session, données, semaine, jour choisi, vue, fenêtres) et gestionnaires ; écritures « optimistes » : `setDb(...)` puis `run(...)` ; en cas d'erreur, toast + rechargement complet.
-- `src/composants/` : affichage (en-tête, vue Pointage, vue Totaux, fenêtres `<dialog>` natives, toast).
-- `src/styles.css` : le CSS (couleurs en variables dans `:root`).
-- `public/` : copié tel quel : `sw.js` (service worker), `manifest.webmanifest`, `icons/`.
-  **Changer `CACHE` (`pointage-vN`) dans `sw.js` quand la liste des fichiers en cache ou la stratégie change.**
-- Config Supabase par variables d'environnement au build : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
-  (`.env.local` non versionné en local ; variables du dépôt `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` en CI).
-- `.github/workflows/pages.yml` : `npm ci`, `npm test`, `npm run build`, publication de `dist/` sur GitHub Pages (`base: './'`).
-- `.github/workflows/verification.yml` : sur chaque pull request vers `main`, `npm test` puis `npm run build` (sans publier).
-- Supabase : login e-mail/mot de passe (inscriptions désactivées) et base Postgres.
-  - `supabase.sql` : schéma de référence (tables `travailleurs`, `journees`, vue `totaux_travailleurs`, RLS par `user_id`). Toute évolution du schéma s'y reporte, avec un script de migration à part si des données existent déjà.
-  - `migration-json-vers-tables.sql` : reprise unique de l'ancienne table JSON `pointage`.
-  - `historique.sql` : table `historique` remplie par des triggers (l'application ne fait que la lire, onglet Historique).
+React 19 + Vite, in **JavaScript** (no TypeScript), plain CSS (no styling framework).
+- `src/lib/logic.js`: all pure logic (weeks, totals, database ↔ memory conversion, changes, CSV, history grouping).
+  Side-effect-free functions returning new objects. **Every business rule goes here, with its test** in `logic.test.js` (Vitest).
+- `src/lib/supabase.js`: Supabase client, `load()`, write queries (`queries.*`), `runQueries()`, `loadHistory()`.
+- `src/App.jsx`: state (session, data, week, selected day, view, dialogs) and handlers; "optimistic" writes: `setData(...)` then `run(...)`; on error, toast + full reload.
+- `src/components/`: rendering (header, day view, totals view, history view, native `<dialog>` dialogs, toast).
+- `src/styles.css`: the CSS (colours as variables in `:root`).
+- `public/`: copied as-is: `sw.js` (service worker), `manifest.webmanifest`, `icons/`.
+  **Bump `CACHE` (`pointage-vN`) in `sw.js` on every release that changes app files**, so phones drop the old version.
+- Supabase config through build-time environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
+  (unversioned `.env.local` locally; repository variables `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` in CI).
+- `.github/workflows/pages.yml`: on push to `main`: `npm ci`, `npm test`, `npm run build`, publish `dist/` to GitHub Pages (`base: './'`).
+- `.github/workflows/checks.yml`: on every pull request to `main`: `npm test` then `npm run build` (nothing published).
+- Supabase: email/password sign-in (sign-ups disabled) and Postgres.
+  - `sql/schema.sql`: reference schema (tables `workers`, `attendance`, view `worker_totals`, RLS by `user_id`). Idempotent.
+  - `sql/history.sql`: `history` table filled by triggers (the app only reads it, Historique tab). Idempotent.
+  - `sql/migrations/`: one-time scripts for the live database, named `YYYY-MM-DD-description.sql`. Any schema change updates `schema.sql`/`history.sql` **and** gets a migration; the migration must be run in Supabase right before the matching PR is merged.
 
-## Modèle en mémoire
-- `db.people = [{id, name, rate}]`, `db.marks["idTravailleur|AAAA-MM-JJ"] = {s: 'F'|'H'|'A', paid, rate}`.
-- Correspondance base : `F/H/A` ↔ `complet/demi/absent` (`TO_DB` / `FROM_DB`).
-- Chaque journée garde son propre `rate` : un changement de salaire ne s'applique qu'aux journées **non payées**.
-- Une journée absente ne peut pas être payée (contrainte en base aussi).
-- Semaine = lundi → dimanche (`mondayOf`).
+## In-memory model
+- `data.workers = [{id, name, rate}]`, `data.attendance["workerId|YYYY-MM-DD"] = {status: 'full'|'half'|'absent', paid, rate}` — same status values as the database.
+- Each attendance day keeps its own `rate`: a rate change only applies to **unpaid** days.
+- An absent day cannot be paid (also a database constraint).
+- Week = Monday → Sunday (`mondayOf`).
 
-## Commandes
+## Commands
 ```bash
-npm run dev     # http://localhost:5173 (service worker désactivé en dev)
+npm run dev     # http://localhost:5173 (service worker disabled in dev)
 npm test        # Vitest
 npm run build   # dist/
-npm run preview # sert dist/ (avec service worker)
+npm run preview # serves dist/ (with the service worker)
 ```
 
-## Règles
-- **Chaque modification passe par sa propre branche et une pull request** (titre et description en français). Pousser la branche pour ouvrir la PR est attendu ; **ne jamais pousser directement sur `main` ni fusionner une PR sans accord explicite d'Abdel** (`main` publie le site).
-- Ne pas lire ni versionner `donnees/` (anciennes données personnelles) ni `.env.local`.
-- Une tâche à la fois, prise dans `TODO.md` ; la cocher / la déplacer dans la même PR.
-- `npm test` et `npm run build` doivent passer avant chaque commit ; vérifier l'interface dans le navigateur (vue mobile).
+## Rules
+- **Every change goes on its own branch with a pull request.** Pushing the branch to open the PR is expected; **never push directly to `main` and never merge a PR without Abdel's explicit OK** (`main` publishes the site).
+- Do not read or version `donnees/` (old personal data) or `.env.local`.
+- One task at a time, taken from `TODO.md`; tick / move it in the same PR.
+- `npm test` and `npm run build` must pass before every commit; check the interface in the browser (mobile view).

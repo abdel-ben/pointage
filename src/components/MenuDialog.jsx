@@ -1,7 +1,7 @@
-import Dialogue from './Dialogue.jsx';
+import Dialog from './Dialog.jsx';
 
-export default function DialogueMenu({ canInstall, onClose }) {
-  return <Dialogue onClose={onClose}>
+export default function MenuDialog({ canInstall, onClose }) {
+  return <Dialog onClose={onClose}>
     <h2>Menu</h2>
     <div className="actions">
       {canInstall && <button className="ghost" value="install">Installer l'application</button>}
@@ -11,5 +11,5 @@ export default function DialogueMenu({ canInstall, onClose }) {
       <button className="ghost danger" value="logout">Se déconnecter</button>
       <button className="ghost" value="cancel">Fermer</button>
     </div>
-  </Dialogue>;
+  </Dialog>;
 }

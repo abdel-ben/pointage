@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-// Petit message en bas de l'écran, 1,6 s.
+// Short message at the bottom of the screen, 1.6 s.
 export function useToast() {
   const [toast, setToast] = useState({ text: '', n: 0 });
   const show = useCallback(text => setToast(t => ({ text, n: t.n + 1 })), []);
