@@ -16,6 +16,7 @@ React 19 + Vite, en **JavaScript** (pas de TypeScript), CSS simple (pas de frame
 - Config Supabase par variables d'environnement au build : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
   (`.env.local` non versionné en local ; variables du dépôt `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` en CI).
 - `.github/workflows/pages.yml` : `npm ci`, `npm test`, `npm run build`, publication de `dist/` sur GitHub Pages (`base: './'`).
+- `.github/workflows/verification.yml` : sur chaque pull request vers `main`, `npm test` puis `npm run build` (sans publier).
 - Supabase : login e-mail/mot de passe (inscriptions désactivées) et base Postgres.
   - `supabase.sql` : schéma de référence (tables `travailleurs`, `journees`, vue `totaux_travailleurs`, RLS par `user_id`). Toute évolution du schéma s'y reporte, avec un script de migration à part si des données existent déjà.
   - `migration-json-vers-tables.sql` : reprise unique de l'ancienne table JSON `pointage`.
