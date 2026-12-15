@@ -2,145 +2,176 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2329">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Pointage chantier</title>
 <style>
-  :root { --full:#1a7f37; --half:#d4a017; --abs:#b42318; --line:#dde1e6; --we:#eef0f3; --dark:#1d2329; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:#f6f7f9; color:var(--dark); }
-  button { font:inherit; cursor:pointer; }
-  input { font:inherit; padding:10px; border:1px solid var(--line); border-radius:8px; width:100%; }
+  :root { --full:#1a7f37; --half:#c98a00; --abs:#b42318; --pay:#0b5cad; --line:#e3e6ea; --muted:#5b6570; --dark:#1d2329; --bg:#f2f4f6; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--dark); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  button { font:inherit; cursor:pointer; color:inherit; }
+  input { font:inherit; font-size:16px; padding:14px; border:1px solid var(--line); border-radius:12px; width:100%; background:#fff; }
   .hidden { display:none !important; }
 
   /* Connexion */
-  #login { max-width:340px; margin:12vh auto; background:#fff; border:1px solid var(--line); border-radius:12px; padding:24px; }
-  #login h1 { margin:0 0 16px; font-size:1.3rem; }
-  #login input { margin-bottom:10px; }
-  #login button { width:100%; padding:12px; border:0; border-radius:8px; background:var(--dark); color:#fff; }
-  .err { color:var(--abs); min-height:1.2em; margin:6px 0 0; font-size:.9rem; }
+  #login { max-width:380px; margin:0 auto; padding:18vh 20px 20px; }
+  #login h1 { font-size:1.6rem; margin:0 0 24px; }
+  #login input { margin-bottom:12px; }
+  .primary { width:100%; padding:16px; border:0; border-radius:12px; background:var(--dark); color:#fff; font-weight:600; font-size:1rem; }
+  .err { color:var(--abs); min-height:1.3em; margin:10px 0 0; }
 
-  /* Application */
-  header { background:var(--dark); color:#fff; padding:10px 12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  header h1 { margin:0; font-size:1.05rem; flex:1; }
-  header .link { background:none; border:0; color:#c9d1d9; font-size:.85rem; }
-  .week { display:flex; align-items:center; gap:6px; flex:1 1 100%; }
-  .week span { font-weight:600; flex:1; text-align:center; }
-  .week button { background:#333c45; color:#fff; border:0; border-radius:6px; padding:8px 14px; font-size:1rem; }
-  #saved { font-size:.8rem; opacity:.75; }
-  .tools { display:flex; gap:8px; padding:10px 12px; flex-wrap:wrap; align-items:center; }
-  .mode { display:flex; flex-wrap:wrap; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
-  .mode button { border:0; background:#fff; padding:8px 10px; font-size:.88rem; }
-  .mode button.sel { background:var(--dark); color:#fff; }
-  .add { display:flex; gap:8px; flex:1 1 320px; }
-  .add input { padding:8px; }
-  .add input[type=number] { max-width:130px; }
-  .btn { padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; white-space:nowrap; }
-  .btn.dark { background:var(--dark); color:#fff; border-color:var(--dark); }
-  .wrap { overflow:auto; margin:0 12px 12px; background:#fff; border:1px solid var(--line); border-radius:10px; }
-  table { border-collapse:separate; border-spacing:0; font-size:.85rem; width:100%; }
-  th, td { border-right:1px solid var(--line); border-bottom:1px solid var(--line); text-align:center; padding:0 6px; white-space:nowrap; }
-  thead th { background:#fff; padding:6px; font-weight:500; }
-  thead th .dow { display:block; font-size:.72rem; color:#5b6570; text-transform:capitalize; }
-  .name { position:sticky; left:0; background:#fff; z-index:1; text-align:left; padding:6px 8px; max-width:150px; overflow:hidden; text-overflow:ellipsis; }
-  td.name { cursor:pointer; font-weight:600; }
-  td.name small { display:block; font-weight:400; color:#5b6570; }
-  .money { background:#f6f7f9; text-align:right; min-width:64px; }
-  .reste { font-weight:700; }
-  .reste.due { color:var(--abs); }
-  .we { background:var(--we); }
-  .today { outline:2px solid var(--dark); outline-offset:-2px; }
-  td.c { width:46px; min-width:46px; height:48px; padding:0; cursor:pointer; user-select:none; font-weight:700; color:#fff; position:relative; }
-  td.c.F { background:var(--full); } td.c.H { background:var(--half); } td.c.A { background:var(--abs); }
-  td.c.P::after { content:'payé'; position:absolute; left:0; right:0; bottom:2px; font-size:.6rem; font-weight:600; }
-  td.c.F:not(.P), td.c.H:not(.P) { box-shadow:inset 0 -4px 0 rgba(0,0,0,.25); }
-  h2 { font-size:1rem; margin:18px 12px 8px; }
-  .legend { display:flex; gap:12px; padding:0 12px 20px; font-size:.82rem; color:#5b6570; flex-wrap:wrap; }
-  .legend i { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:4px; }
-  .empty { padding:20px; color:#5b6570; text-align:left; }
-  dialog { border:0; border-radius:12px; padding:20px; width:min(92vw,360px); }
-  dialog label { display:block; font-size:.85rem; color:#5b6570; margin:10px 0 4px; }
-  dialog .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
-  dialog .danger { color:var(--abs); border-color:var(--abs); }
+  /* En-tête */
+  header { position:sticky; top:0; z-index:5; background:var(--dark); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; }
+  .top { display:flex; align-items:center; gap:8px; max-width:640px; margin:0 auto; }
+  .top h1 { margin:0; font-size:1.05rem; flex:1; }
+  .icon { background:none; border:0; color:#fff; padding:8px 10px; font-size:1.2rem; border-radius:10px; }
+  .week { display:flex; align-items:center; max-width:640px; margin:6px auto 0; }
+  .week span { flex:1; text-align:center; font-size:.9rem; opacity:.9; }
+  .week button { background:#333c45; border:0; color:#fff; width:44px; height:36px; border-radius:10px; font-size:1.2rem; }
+  .days { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; max-width:640px; margin:10px auto 0; }
+  .days button { border:0; border-radius:10px; padding:6px 0; background:#2b333b; color:#c9d1d9; line-height:1.15; }
+  .days button b { display:block; font-size:1.05rem; color:#fff; }
+  .days button small { font-size:.7rem; text-transform:capitalize; }
+  .days button.today { box-shadow:inset 0 0 0 2px #6e7781; }
+  .days button.sel { background:#fff; color:var(--dark); }
+  .days button.sel b { color:var(--dark); }
+
+  main { max-width:640px; margin:0 auto; padding:12px 12px calc(96px + env(safe-area-inset-bottom)); }
+  .daytitle { font-weight:600; margin:4px 2px 10px; text-transform:capitalize; display:flex; justify-content:space-between; align-items:baseline; }
+  .daytitle small { font-weight:400; color:var(--muted); text-transform:none; }
+
+  /* Carte personne */
+  .card { background:#fff; border-radius:16px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .head { display:flex; align-items:center; gap:10px; }
+  .head .who { flex:1; min-width:0; }
+  .head .who b { display:block; font-size:1.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .head .who small { color:var(--muted); }
+  .edit { border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 10px; font-size:.85rem; color:var(--muted); }
+  .choices { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+  .choices button { border:2px solid var(--line); background:#fff; border-radius:12px; padding:12px 4px; font-weight:600; font-size:.95rem; }
+  .choices button[data-s=F].on { background:var(--full); border-color:var(--full); color:#fff; }
+  .choices button[data-s=H].on { background:var(--half); border-color:var(--half); color:#fff; }
+  .choices button[data-s=A].on { background:var(--abs); border-color:var(--abs); color:#fff; }
+  .paybtn { width:100%; margin-top:8px; border:2px dashed var(--line); background:#fff; border-radius:12px; padding:10px; font-weight:600; color:var(--muted); }
+  .paybtn.on { border:2px solid var(--pay); background:#e8f1fb; color:var(--pay); }
+  .paybtn:disabled { opacity:.45; }
+  .strip { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:12px; }
+  .strip button { border:0; border-radius:8px; height:30px; background:#eef0f3; font-size:.78rem; font-weight:700; color:#fff; position:relative; }
+  .strip button.F { background:var(--full); } .strip button.H { background:var(--half); } .strip button.A { background:var(--abs); }
+  .strip button.sel { outline:2px solid var(--dark); outline-offset:1px; }
+  .strip button.P::after { content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:#fff; }
+  .strip button:not(.F):not(.H):not(.A) { color:var(--muted); font-weight:400; }
+  .sums { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:12px; text-align:center; }
+  .sums div { background:var(--bg); border-radius:10px; padding:6px 2px; }
+  .sums small { display:block; color:var(--muted); font-size:.72rem; }
+  .sums b { font-size:.95rem; }
+  .due { color:var(--abs); }
+  .empty { text-align:center; color:var(--muted); padding:40px 20px; }
+
+  /* Barre du bas */
+  nav { position:fixed; bottom:0; left:0; right:0; z-index:5; background:#fff; border-top:1px solid var(--line); display:flex; padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; border:0; background:none; padding:10px 0 12px; font-size:.8rem; color:var(--muted); }
+  nav button span { display:block; font-size:1.3rem; }
+  nav button.sel { color:var(--dark); font-weight:600; }
+  .fab { position:fixed; right:16px; bottom:calc(78px + env(safe-area-inset-bottom)); z-index:6; width:58px; height:58px; border-radius:50%; border:0; background:var(--dark); color:#fff; font-size:1.8rem; box-shadow:0 4px 12px rgba(0,0,0,.25); }
+
+  /* Totaux */
+  .tot-row { display:flex; justify-content:space-between; align-items:center; }
+  .tot-row b { font-size:1.05rem; }
+  .grand { background:var(--dark); color:#fff; }
+  .grand .sums div { background:#333c45; }
+  .grand .sums small { color:#c9d1d9; }
+  .grand .due { color:#ffb4a8; }
+
+  /* Fenêtres */
+  dialog { border:0; border-radius:20px 20px 0 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); width:100%; max-width:640px; margin:auto auto 0; }
+  dialog::backdrop { background:rgba(0,0,0,.4); }
+  dialog h2 { margin:0 0 12px; font-size:1.15rem; }
+  dialog label { display:block; font-size:.85rem; color:var(--muted); margin:12px 0 6px; }
+  dialog .actions { display:grid; gap:8px; margin-top:18px; }
+  .ghost { width:100%; padding:14px; border-radius:12px; border:1px solid var(--line); background:#fff; font-weight:600; }
+  .danger { color:var(--abs); }
+  #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(150px + env(safe-area-inset-bottom)); background:var(--dark); color:#fff; padding:8px 14px; border-radius:99px; font-size:.85rem; z-index:9; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #toast.show { opacity:.92; }
 </style>
 </head>
 <body>
 
 <form id="login" class="hidden">
   <h1>Pointage chantier</h1>
-  <input id="lLogin" placeholder="Login" autocomplete="username" required>
+  <input id="lLogin" placeholder="Login" autocomplete="username" autocapitalize="none" required>
   <input id="lPass" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
-  <button type="submit">Se connecter</button>
+  <button class="primary" type="submit">Se connecter</button>
   <p class="err" id="lErr"></p>
 </form>
 
 <div id="app" class="hidden">
   <header>
-    <h1>Pointage chantier</h1>
-    <span id="saved"></span>
-    <button class="link" id="logout">Se déconnecter</button>
+    <div class="top">
+      <h1>Pointage chantier</h1>
+      <button class="icon" id="menuBtn" aria-label="Menu">⋯</button>
+    </div>
     <div class="week">
       <button id="prev" aria-label="Semaine précédente">‹</button>
       <span id="label"></span>
       <button id="next" aria-label="Semaine suivante">›</button>
     </div>
+    <div class="days" id="days"></div>
   </header>
 
-  <div class="tools">
-    <div class="mode" id="mode">
-      <button data-m="cycle" class="sel" title="Chaque clic passe au statut suivant">Clic = suivant</button>
-      <button data-m="F">Complet</button>
-      <button data-m="H">½ journée</button>
-      <button data-m="A">Absent</button>
-      <button data-m="pay">Payé / non payé</button>
-      <button data-m="">Effacer</button>
-    </div>
-    <div class="add">
-      <input id="newName" placeholder="Nouvelle personne">
-      <input id="newRate" type="number" min="0" step="any" placeholder="Salaire / jour">
-      <button class="btn dark" id="add">Ajouter</button>
-    </div>
-    <button class="btn" id="csv">Export CSV de la semaine</button>
-  </div>
+  <main>
+    <section id="vJour"></section>
+    <section id="vTotaux" class="hidden"></section>
+  </main>
 
-  <div class="wrap"><table id="grid"></table></div>
+  <button class="fab" id="addBtn" aria-label="Ajouter une personne">+</button>
 
-  <div class="legend">
-    <span><i style="background:var(--full)"></i>C = journée complète</span>
-    <span><i style="background:var(--half)"></i>½ = demi-journée (moitié du salaire)</span>
-    <span><i style="background:var(--abs)"></i>A = absent</span>
-    <span>« payé » sous la lettre = journée payée</span>
-    <span>Touchez un nom pour modifier le salaire ou payer la semaine</span>
-  </div>
-
-  <h2>Total général par personne (toutes les semaines)</h2>
-  <div class="wrap"><table id="totals"></table></div>
-  <div style="height:24px"></div>
+  <nav>
+    <button data-v="vJour" class="sel"><span>📋</span>Pointage</button>
+    <button data-v="vTotaux"><span>💰</span>Totaux</button>
+  </nav>
 </div>
 
-<dialog id="dlg">
-  <form method="dialog" id="dlgForm">
-    <strong id="dlgTitle"></strong>
-    <label>Nom</label><input id="dName" required>
-    <label>Salaire journalier</label><input id="dRate" type="number" min="0" step="any">
+<dialog id="dlgPerson">
+  <form method="dialog">
+    <h2 id="pTitle"></h2>
+    <label for="pName">Nom</label><input id="pName" required>
+    <label for="pRate">Salaire journalier</label><input id="pRate" type="number" inputmode="decimal" min="0" step="any">
     <div class="actions">
-      <button class="btn dark" value="save">Enregistrer</button>
-      <button class="btn" value="paywk" type="submit">Marquer la semaine payée</button>
-      <button class="btn" value="cancel" formnovalidate>Annuler</button>
-      <button class="btn danger" value="del" formnovalidate>Supprimer</button>
+      <button class="primary" value="save">Enregistrer</button>
+      <button class="ghost" value="paywk" id="pPayWk">Marquer toute la semaine payée</button>
+      <button class="ghost danger" value="del" id="pDel" formnovalidate>Supprimer cette personne</button>
+      <button class="ghost" value="cancel" formnovalidate>Annuler</button>
     </div>
   </form>
 </dialog>
+
+<dialog id="dlgMenu">
+  <form method="dialog">
+    <h2>Menu</h2>
+    <div class="actions">
+      <button class="ghost" value="csv">Exporter la semaine (CSV)</button>
+      <button class="ghost" value="today">Revenir à aujourd'hui</button>
+      <button class="ghost danger" value="logout">Se déconnecter</button>
+      <button class="ghost" value="cancel">Fermer</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast"></div>
 
 <script>
 // Données : { people:[{id,name,rate}], marks:{ "idPersonne|AAAA-MM-JJ": {s:"F"|"H"|"A", paid:bool, rate:number} } }
 // "rate" est copié dans chaque journée : changer un salaire ne modifie pas les journées déjà payées.
 let db = { people: [], marks: {} };
-const VAL = { F:1, H:0.5, A:0 }, TXT = { F:'C', H:'½', A:'A' }, NEXT = { '':'F', F:'H', H:'A', A:'' };
+const VAL = { F:1, H:0.5, A:0 }, TXT = { F:'C', H:'½', A:'A' };
 const pad = n => String(n).padStart(2, '0');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR');
 const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const $ = id => document.getElementById(id);
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 1600); }
 
 // ---------- Serveur ----------
 async function api(method, url, data) {
@@ -151,14 +182,11 @@ async function api(method, url, data) {
 }
 let saveTimer;
 function save() {
-  $('saved').textContent = 'Enregistrement…';
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    try {
-      const r = await api('PUT', '/api/data', db);
-      $('saved').textContent = r.ok ? 'Enregistré' : 'Erreur d\'enregistrement';
-    } catch { $('saved').textContent = 'Pas de connexion : modification non enregistrée'; }
-  }, 400);
+    try { const r = await api('PUT', '/api/data', db); if (!r.ok) toast('Erreur d\'enregistrement'); }
+    catch { toast('Pas de connexion : non enregistré'); }
+  }, 300);
 }
 function showLogin() { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); }
 async function start() {
@@ -174,24 +202,24 @@ $('login').addEventListener('submit', async e => {
   if (!r.ok) { $('lErr').textContent = (await r.json()).error; return; }
   $('lPass').value = ''; start();
 });
-$('logout').onclick = async () => { await api('POST', '/api/logout'); showLogin(); };
 
-// ---------- Semaine ----------
-const now = new Date();
-let monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-const todayKey = keyOf(now);
+// ---------- Semaine et jour choisi ----------
+const now = new Date(), todayKey = keyOf(now);
+const mondayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+let monday = mondayOf(now);
+let selIdx = (now.getDay() + 6) % 7; // 0 = lundi
 function days() {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-    return { d, n: d.getDate(), key: keyOf(d), we: i >= 5,
+    return { d, i, n: d.getDate(), key: keyOf(d),
              dow: d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '') };
   });
 }
 const shift = n => { monday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + n); render(); };
 $('prev').onclick = () => shift(-7);
 $('next').onclick = () => shift(7);
+$('days').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { selIdx = +b.dataset.i; render(); } });
 
-// Totaux d'une personne sur une liste de clés de jours (ou tous les jours si null)
 function sums(pid, keys) {
   let jours = 0, du = 0, paye = 0;
   for (const [k, m] of Object.entries(db.marks)) {
@@ -202,99 +230,115 @@ function sums(pid, keys) {
   }
   return { jours, du, paye, reste: du - paye };
 }
+const sumsHtml = t => `<div class="sums">
+  <div><small>Dû (${num(t.jours)} j)</small><b>${num(t.du)}</b></div>
+  <div><small>Payé</small><b>${num(t.paye)}</b></div>
+  <div><small>Reste</small><b class="${t.reste > 0 ? 'due' : ''}">${num(t.reste)}</b></div></div>`;
 
 // ---------- Affichage ----------
+let view = 'vJour';
 function render() {
-  const ds = days(), keys = ds.map(x => x.key);
+  const ds = days(), keys = ds.map(x => x.key), sel = ds[selIdx];
   const f = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-  $('label').textContent = `Semaine du ${f(ds[0].d)} au ${f(ds[6].d)} ${ds[6].d.getFullYear()}`;
+  $('label').textContent = `${f(ds[0].d)} – ${f(ds[6].d)} ${ds[6].d.getFullYear()}`;
+  $('days').innerHTML = ds.map(x => `<button data-i="${x.i}" class="${x.i === selIdx ? 'sel' : ''} ${x.key === todayKey ? 'today' : ''}">
+    <small>${x.dow}</small><b>${x.n}</b></button>`).join('');
+  $('days').classList.toggle('hidden', view !== 'vJour');
+  $('addBtn').classList.toggle('hidden', view !== 'vJour');
 
+  // Vue pointage
   if (!db.people.length) {
-    $('grid').innerHTML = '<tr><td class="empty">Ajoutez une première personne avec son salaire journalier.</td></tr>';
-    $('totals').innerHTML = '';
-    return;
+    $('vJour').innerHTML = '<div class="empty">Aucune personne pour l\'instant.<br>Touchez <b>+</b> pour ajouter la première.</div>';
+  } else {
+    const present = db.people.filter(p => { const m = db.marks[p.id + '|' + sel.key]; return m && m.s !== 'A'; }).length;
+    $('vJour').innerHTML = `<div class="daytitle">${sel.d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+      <small>${present} / ${db.people.length} présents</small></div>` +
+      db.people.map(p => {
+        const m = db.marks[p.id + '|' + sel.key], s = m ? m.s : '';
+        const canPay = m && m.s !== 'A';
+        return `<div class="card" data-p="${p.id}">
+          <div class="head"><div class="who"><b>${esc(p.name)}</b><small>${num(p.rate || 0)} / jour</small></div>
+            <button class="edit" data-act="edit">Modifier</button></div>
+          <div class="choices">
+            <button data-s="F" class="${s === 'F' ? 'on' : ''}">Journée</button>
+            <button data-s="H" class="${s === 'H' ? 'on' : ''}">½ journée</button>
+            <button data-s="A" class="${s === 'A' ? 'on' : ''}">Absent</button>
+          </div>
+          <button class="paybtn ${m && m.paid ? 'on' : ''}" data-act="pay" ${canPay ? '' : 'disabled'}>
+            ${m && m.paid ? '✓ Journée payée' : 'Non payée · toucher pour marquer payée'}</button>
+          <div class="strip">${ds.map(x => { const mm = db.marks[p.id + '|' + x.key];
+            return `<button data-i="${x.i}" class="${mm ? mm.s : ''} ${mm && mm.paid ? 'P' : ''} ${x.i === selIdx ? 'sel' : ''}">${mm ? TXT[mm.s] : x.dow[0].toUpperCase()}</button>`; }).join('')}</div>
+          ${sumsHtml(sums(p.id, keys))}
+        </div>`; }).join('');
   }
-  const cls = x => [x.we ? 'we' : '', x.key === todayKey ? 'today' : ''].join(' ');
-  $('grid').innerHTML =
-    `<thead><tr><th class="name">Personne</th>${ds.map(x =>
-      `<th class="${cls(x)}"><span class="dow">${x.dow}</span>${x.n}</th>`).join('')}
-      <th class="money">Jours</th><th class="money">Dû</th><th class="money">Payé</th><th class="money">Reste</th></tr></thead>
-     <tbody>${db.people.map(p => {
-       const t = sums(p.id, keys);
-       return `<tr><td class="name" data-edit="${p.id}">${esc(p.name)}<small>${num(p.rate || 0)} / jour</small></td>
-         ${ds.map(x => { const m = db.marks[p.id + '|' + x.key];
-           return m ? `<td class="c ${m.s} ${m.paid ? 'P' : ''} ${x.key === todayKey ? 'today' : ''}" data-p="${p.id}" data-d="${x.key}">${TXT[m.s]}</td>`
-                    : `<td class="c ${cls(x)}" data-p="${p.id}" data-d="${x.key}"></td>`; }).join('')}
-         <td class="money">${num(t.jours)}</td><td class="money">${num(t.du)}</td><td class="money">${num(t.paye)}</td>
-         <td class="money reste ${t.reste > 0 ? 'due' : ''}">${num(t.reste)}</td></tr>`; }).join('')}</tbody>`;
 
-  let all = { jours: 0, du: 0, paye: 0, reste: 0 };
-  $('totals').innerHTML =
-    `<thead><tr><th class="name">Personne</th><th class="money">Jours</th><th class="money">Dû</th><th class="money">Payé</th><th class="money">Reste à payer</th></tr></thead>
-     <tbody>${db.people.map(p => { const t = sums(p.id, null); for (const k in all) all[k] += t[k];
-       return `<tr><td class="name">${esc(p.name)}</td><td class="money">${num(t.jours)}</td><td class="money">${num(t.du)}</td>
-         <td class="money">${num(t.paye)}</td><td class="money reste ${t.reste > 0 ? 'due' : ''}">${num(t.reste)}</td></tr>`; }).join('')}
-       <tr><td class="name"><strong>Total</strong></td><td class="money"><strong>${num(all.jours)}</strong></td><td class="money"><strong>${num(all.du)}</strong></td>
-         <td class="money"><strong>${num(all.paye)}</strong></td><td class="money reste ${all.reste > 0 ? 'due' : ''}">${num(all.reste)}</td></tr></tbody>`;
+  // Vue totaux (toutes les semaines)
+  const all = { jours: 0, du: 0, paye: 0, reste: 0 };
+  const cards = db.people.map(p => { const t = sums(p.id, null); for (const k in all) all[k] += t[k];
+    return `<div class="card"><div class="tot-row"><b>${esc(p.name)}</b><small>${num(p.rate || 0)} / jour</small></div>${sumsHtml(t)}</div>`; }).join('');
+  $('vTotaux').innerHTML = db.people.length
+    ? `<div class="daytitle">Toutes les semaines</div><div class="card grand"><div class="tot-row"><b>Total équipe</b></div>${sumsHtml(all)}</div>${cards}`
+    : '<div class="empty">Aucune personne pour l\'instant.</div>';
 }
 
 // ---------- Saisie ----------
-let mode = 'cycle';
-$('mode').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  mode = b.dataset.m;
-  document.querySelectorAll('#mode button').forEach(x => x.classList.toggle('sel', x === b));
-});
-
-$('grid').addEventListener('click', e => {
-  const c = e.target.closest('td.c');
-  if (c) {
-    const k = c.dataset.p + '|' + c.dataset.d, m = db.marks[k];
-    const person = db.people.find(p => p.id === c.dataset.p);
-    if (mode === 'pay') {
-      if (!m || m.s === 'A') return; // rien à payer
-      m.paid = !m.paid;
-    } else {
-      const s = mode === 'cycle' ? NEXT[m ? m.s : ''] : mode;
-      if (!s) delete db.marks[k];
-      else if (m) m.s = s;
-      else db.marks[k] = { s, paid: false, rate: person.rate || 0 };
-    }
-    save(); render(); return;
-  }
-  const n = e.target.closest('[data-edit]');
-  if (n) openDialog(n.dataset.edit);
-});
-
-function addPerson() {
-  const name = $('newName').value.trim(); if (!name) return $('newName').focus();
-  db.people.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name,
-                   rate: Number($('newRate').value) || 0 });
-  $('newName').value = ''; $('newRate').value = '';
+$('vJour').addEventListener('click', e => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const p = db.people.find(x => x.id === card.dataset.p);
+  const key = p.id + '|' + days()[selIdx].key, m = db.marks[key];
+  const choice = e.target.closest('.choices button');
+  const stripBtn = e.target.closest('.strip button');
+  const act = e.target.closest('[data-act]');
+  if (choice) {
+    const s = choice.dataset.s;
+    if (m && m.s === s) delete db.marks[key];          // retoucher = effacer
+    else if (m) { m.s = s; if (s === 'A') m.paid = false; }
+    else db.marks[key] = { s, paid: false, rate: p.rate || 0 };
+    if (navigator.vibrate) navigator.vibrate(15);
+  } else if (act && act.dataset.act === 'pay') {
+    if (!m || m.s === 'A') return;
+    m.paid = !m.paid; toast(m.paid ? 'Journée payée' : 'Journée non payée');
+  } else if (act && act.dataset.act === 'edit') {
+    return openPerson(p);
+  } else if (stripBtn) {
+    selIdx = +stripBtn.dataset.i;
+  } else return;
   save(); render();
-}
-$('add').onclick = addPerson;
-$('newRate').addEventListener('keydown', e => e.key === 'Enter' && addPerson());
-$('newName').addEventListener('keydown', e => e.key === 'Enter' && $('newRate').focus());
+});
 
-// ---------- Fiche personne ----------
+document.querySelector('nav').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  view = b.dataset.v;
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('sel', x === b));
+  $('vJour').classList.toggle('hidden', view !== 'vJour');
+  $('vTotaux').classList.toggle('hidden', view !== 'vTotaux');
+  render(); window.scrollTo(0, 0);
+});
+
+// ---------- Fiche personne (ajout / modification) ----------
 let editing = null;
-function openDialog(id) {
-  editing = db.people.find(p => p.id === id);
-  $('dlgTitle').textContent = editing.name;
-  $('dName').value = editing.name; $('dRate').value = editing.rate || '';
-  $('dlg').showModal();
+function openPerson(p) {
+  editing = p || null;
+  $('pTitle').textContent = p ? p.name : 'Nouvelle personne';
+  $('pName').value = p ? p.name : ''; $('pRate').value = p && p.rate ? p.rate : '';
+  $('pPayWk').classList.toggle('hidden', !p); $('pDel').classList.toggle('hidden', !p);
+  $('dlgPerson').returnValue = ''; $('dlgPerson').showModal();
 }
-$('dlg').addEventListener('close', () => {
-  const p = editing, action = $('dlg').returnValue; editing = null;
-  if (!p || action === 'cancel' || !action) return;
-  if (action === 'del') {
+$('addBtn').onclick = () => openPerson(null);
+$('dlgPerson').addEventListener('close', () => {
+  const action = $('dlgPerson').returnValue, p = editing; editing = null;
+  if (!action || action === 'cancel') return;
+  const name = $('pName').value.trim(), rate = Number($('pRate').value) || 0;
+  if (!p) {
+    if (!name) return;
+    db.people.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, rate });
+    toast('Personne ajoutée');
+  } else if (action === 'del') {
     if (!confirm(`Supprimer ${p.name} et toutes ses journées ?`)) return;
     db.people = db.people.filter(x => x !== p);
     Object.keys(db.marks).forEach(k => k.startsWith(p.id + '|') && delete db.marks[k]);
   } else {
-    p.name = $('dName').value.trim() || p.name;
-    const rate = Number($('dRate').value) || 0;
+    if (name) p.name = name;
     if (rate !== (p.rate || 0)) {
       p.rate = rate;
       // Les journées non payées suivent le nouveau salaire ; les journées payées gardent l'ancien.
@@ -302,13 +346,22 @@ $('dlg').addEventListener('close', () => {
     }
     if (action === 'paywk') {
       days().forEach(x => { const m = db.marks[p.id + '|' + x.key]; if (m && m.s !== 'A') m.paid = true; });
+      toast('Semaine payée');
     }
   }
   save(); render();
 });
 
-// ---------- Export CSV ----------
-$('csv').onclick = () => {
+// ---------- Menu ----------
+$('menuBtn').onclick = () => { $('dlgMenu').returnValue = ''; $('dlgMenu').showModal(); };
+$('dlgMenu').addEventListener('close', async () => {
+  const a = $('dlgMenu').returnValue;
+  if (a === 'csv') exportCsv();
+  if (a === 'today') { monday = mondayOf(now); selIdx = (now.getDay() + 6) % 7; render(); }
+  if (a === 'logout') { await api('POST', '/api/logout'); showLogin(); }
+});
+
+function exportCsv() {
   const ds = days(), keys = ds.map(x => x.key), q = v => `"${String(v).replace(/"/g, '""')}"`;
   const lines = [['Personne', 'Salaire/jour', ...ds.map(x => `${x.dow} ${x.key}`), 'Jours', 'Dû', 'Payé', 'Reste'].join(';')];
   db.people.forEach(p => {
@@ -319,7 +372,7 @@ $('csv').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
   a.download = `pointage-semaine-${keys[0]}.csv`; a.click(); URL.revokeObjectURL(a.href);
-};
+}
 
 start();
 </script>
