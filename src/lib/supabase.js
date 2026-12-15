@@ -59,10 +59,12 @@ export async function runQueries(list) {
 
 // History: one page of rows, most recent first, optionally for a single worker.
 export const HISTORY_PAGE = 50;
-export async function loadHistory(offset, workerId) {
+// projectFilter: "or" filter from historyProjectFilter() (rows of the open project), or null for all rows.
+export async function loadHistory(offset, workerId, projectFilter) {
   let query = sb.from('history').select('id, at, entity, action, worker_name, day, detail')
     .order('at', { ascending: false }).order('id', { ascending: false })
     .range(offset, offset + HISTORY_PAGE - 1);
+  if (projectFilter) query = query.or(projectFilter);
   if (workerId) query = query.eq('worker_id', workerId);
   const { data, error } = await query;
   if (error) throw error;
