@@ -1,7 +1,7 @@
 // Service worker: makes the app installable and lets it open without a network.
 // Data (Supabase) is never cached: it always comes from the server.
 // Vite's JS/CSS files get a new name on every build: they are cached on first load.
-const CACHE = 'pointage-v6';
+const CACHE = 'pointage-v7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
                'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 

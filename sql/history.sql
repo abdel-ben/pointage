@@ -62,11 +62,36 @@ drop trigger if exists log_changes on public.workers;
 create trigger log_changes after insert or update or delete on public.workers
   for each row execute function public.log_worker_changes();
 
+-- ---------- Workers attached to projects ----------
+create or replace function public.log_project_worker_changes() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  r record;
+  wname text;
+  pname text;
+begin
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  select w.name into wname from public.workers w where w.id = r.worker_id;
+  select p.name into pname from public.projects p where p.id = r.project_id;
+  -- Worker or project being deleted: their links go with them, nothing to add
+  if wname is null or pname is null then return r; end if;
+  insert into public.history (user_id, entity, action, worker_id, worker_name, detail)
+  values (r.user_id, 'worker', 'update', r.worker_id, wname,
+          case when tg_op = 'DELETE' then 'Retiré du projet « ' else 'Ajouté au projet « ' end || pname || ' »');
+  return r;
+end $$;
+
+drop trigger if exists log_changes on public.project_workers;
+create trigger log_changes after insert or delete on public.project_workers
+  for each row execute function public.log_project_worker_changes();
+
 -- ---------- Attendance ----------
 create or replace function public.log_attendance_changes() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   wname text;
+  project_name text;
+  old_project_name text;
   changes text[] := '{}';
 begin
   if tg_op = 'DELETE' then
@@ -80,21 +105,28 @@ begin
   end if;
 
   select w.name into wname from public.workers w where w.id = new.worker_id;
+  select p.name into project_name from public.projects p where p.id = new.project_id;
 
   if tg_op = 'INSERT' then
     insert into public.history (user_id, entity, action, worker_id, worker_name, day, detail)
     values (new.user_id, 'attendance', 'insert', new.worker_id, wname, new.day,
-            public.status_label(new.status) || case when new.paid then ', payé' else '' end);
+            public.status_label(new.status) || case when new.paid then ', payé' else '' end
+            || coalesce(' · ' || project_name, ''));
     return new;
   end if;
 
-  -- UPDATE: only status and payment are logged
+  -- UPDATE: only status, payment and project are logged
   -- (the day's rate follows the worker's rate change, which is logged separately).
   if new.status is distinct from old.status then
     changes := changes || (public.status_label(old.status) || ' → ' || public.status_label(new.status));
   end if;
   if new.paid is distinct from old.paid then
     changes := changes || (case when new.paid then 'marqué payé' else 'marqué non payé' end);
+  end if;
+  -- Day moved to another project (old value null = the projects migration attaching existing days: not logged)
+  if old.project_id is not null and new.project_id is distinct from old.project_id then
+    select p.name into old_project_name from public.projects p where p.id = old.project_id;
+    changes := changes || ('projet « ' || coalesce(old_project_name, '?') || ' » → « ' || coalesce(project_name, '?') || ' »');
   end if;
   if array_length(changes, 1) > 0 then
     insert into public.history (user_id, entity, action, worker_id, worker_name, day, detail)
@@ -110,6 +142,7 @@ create trigger log_changes after insert or update or delete on public.attendance
 -- These functions are for the triggers only: nobody can call them directly.
 revoke execute on function public.log_worker_changes()     from public, anon, authenticated;
 revoke execute on function public.log_attendance_changes() from public, anon, authenticated;
+revoke execute on function public.log_project_worker_changes() from public, anon, authenticated;
 
 -- ---------- Security: read-only, own rows ----------
 alter table public.history enable row level security;

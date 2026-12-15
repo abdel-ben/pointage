@@ -1,9 +1,10 @@
 const shortDate = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
-export default function Header({ days, selectedIndex, todayKey, showDays, showWeek, onShift, onSelect, onMenu }) {
+// title: the open project's name, or the app name on the home page.
+export default function Header({ title, days, selectedIndex, todayKey, showDays, showWeek, onShift, onSelect, onMenu }) {
   return <header>
     <div className="top">
-      <h1>Pointage chantier</h1>
+      <h1>{title}</h1>
       <button className="icon" aria-label="Menu" onClick={onMenu}>⋯</button>
     </div>
     {showWeek && <div className="week">

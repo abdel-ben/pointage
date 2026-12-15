@@ -1,19 +1,27 @@
 import { describe, it, expect } from 'vitest';
 import { dateKey, mondayOf, weekDays, totals, teamTotals, fromRows, attendanceRow, setStatus, togglePaid,
-         removeWorker, updateWorker, payDays, weekCsv, historyGroups } from './logic.js';
+         removeWorker, updateWorker, payDays, weekCsv, historyGroups, projectName, addProject, projectWorkers, attachWorker, detachWorker, projectSummary } from './logic.js';
 
 const ali = { id: 'a', name: 'Ali', rate: 200 };
 const said = { id: 's', name: 'Saïd', rate: 150 };
+const villa = { id: 'v', name: 'Villa', workerIds: ['a', 's'] };
 const sample = () => ({
   workers: [ali, said],
+  projects: [villa],
   attendance: {
-    'a|2026-12-14': { status: 'full', paid: true, rate: 200 },
-    'a|2026-12-15': { status: 'half', paid: false, rate: 200 },
-    'a|2026-12-16': { status: 'absent', paid: false, rate: 200 },
-    'a|2026-12-07': { status: 'full', paid: false, rate: 180 }, // previous week, old rate
-    's|2026-12-14': { status: 'full', paid: false, rate: 150 },
+    'a|2026-12-14': { status: 'full', paid: true, rate: 200, project: 'v' },
+    'a|2026-12-15': { status: 'half', paid: false, rate: 200, project: 'v' },
+    'a|2026-12-16': { status: 'absent', paid: false, rate: 200, project: 'v' },
+    'a|2026-12-07': { status: 'full', paid: false, rate: 180, project: 'v' }, // previous week, old rate
+    's|2026-12-14': { status: 'full', paid: false, rate: 150, project: 'v' },
   },
 });
+// Two projects: Ali works at the school on the 15th
+const twoProjects = () => {
+  const data = addProject(sample(), { id: 's2', name: 'École' });
+  data.attendance['a|2026-12-15'] = { ...data.attendance['a|2026-12-15'], project: 's2' };
+  return data;
+};
 const week = weekDays(new Date(2026, 11, 14)).map(x => x.key);
 
 describe('weeks', () => {
@@ -42,29 +50,43 @@ describe('totals', () => {
 describe('database rows ↔ memory', () => {
   it('Supabase rows → memory', () => {
     const data = fromRows([{ id: 'a', name: 'Ali', daily_rate: '200.00' }],
-      [{ worker_id: 'a', day: '2026-12-14', status: 'half', paid: true, daily_rate: '200.00' }]);
+      [{ worker_id: 'a', day: '2026-12-14', status: 'half', paid: true, daily_rate: '200.00', project_id: 'v' }],
+      [{ id: 'v', name: 'Villa', created_at: '2026-12-01' }, { id: 'e', name: 'École' }],
+      [{ project_id: 'v', worker_id: 'a' }]);
     expect(data).toEqual({ workers: [{ id: 'a', name: 'Ali', rate: 200 }],
-                           attendance: { 'a|2026-12-14': { status: 'half', paid: true, rate: 200 } } });
+                           projects: [{ id: 'v', name: 'Villa', workerIds: ['a'] }, { id: 'e', name: 'École', workerIds: [] }],
+                           attendance: { 'a|2026-12-14': { status: 'half', paid: true, rate: 200, project: 'v' } } });
   });
   it('attendance day → Supabase row', () => {
-    expect(attendanceRow('a', '2026-12-14', { status: 'full', paid: false, rate: 200 }, new Date('2026-12-15T10:00:00Z')))
-      .toEqual({ worker_id: 'a', day: '2026-12-14', status: 'full', paid: false, daily_rate: 200, updated_at: '2026-12-15T10:00:00.000Z' });
+    expect(attendanceRow('a', '2026-12-14', { status: 'full', paid: false, rate: 200, project: 'v' }, new Date('2026-12-15T10:00:00Z')))
+      .toEqual({ worker_id: 'a', day: '2026-12-14', project_id: 'v', status: 'full', paid: false, daily_rate: 200,
+                 updated_at: '2026-12-15T10:00:00.000Z' });
   });
 });
 
 describe('changes', () => {
   it('new status: takes the current rate, unpaid', () => {
-    expect(setStatus(sample(), said, '2026-12-15', 'half').attendance['s|2026-12-15']).toEqual({ status: 'half', paid: false, rate: 150 });
+    expect(setStatus(sample(), said, '2026-12-15', 'half', 'v').attendance['s|2026-12-15'])
+      .toEqual({ status: 'half', paid: false, rate: 150, project: 'v' });
   });
   it('tapping the same status again clears the day', () => {
-    expect(setStatus(sample(), ali, '2026-12-15', 'half').attendance['a|2026-12-15']).toBeUndefined();
+    expect(setStatus(sample(), ali, '2026-12-15', 'half', 'v').attendance['a|2026-12-15']).toBeUndefined();
   });
   it('switching to absent removes the payment, the day keeps its rate', () => {
-    expect(setStatus(sample(), ali, '2026-12-14', 'absent').attendance['a|2026-12-14']).toEqual({ status: 'absent', paid: false, rate: 200 });
-    expect(setStatus(sample(), ali, '2026-12-14', 'half').attendance['a|2026-12-14']).toEqual({ status: 'half', paid: true, rate: 200 });
+    expect(setStatus(sample(), ali, '2026-12-14', 'absent', 'v').attendance['a|2026-12-14'])
+      .toEqual({ status: 'absent', paid: false, rate: 200, project: 'v' });
+    expect(setStatus(sample(), ali, '2026-12-14', 'half', 'v').attendance['a|2026-12-14'])
+      .toEqual({ status: 'half', paid: true, rate: 200, project: 'v' });
+  });
+  it('day recorded under another project: tapping a status moves it to the selected project (not cleared)', () => {
+    const data = addProject(sample(), { id: 's2', name: 'École' });
+    expect(setStatus(data, ali, '2026-12-14', 'full', 's2').attendance['a|2026-12-14'])
+      .toEqual({ status: 'full', paid: true, rate: 200, project: 's2' });
+    expect(setStatus(data, ali, '2026-12-15', 'full', 's2').attendance['a|2026-12-15'])
+      .toEqual({ status: 'full', paid: false, rate: 200, project: 's2' });
   });
   it('does not mutate the original object', () => {
-    const data = sample(); setStatus(data, ali, '2026-12-14', 'absent');
+    const data = sample(); setStatus(data, ali, '2026-12-14', 'absent', 'v');
     expect(data.attendance['a|2026-12-14'].status).toBe('full');
   });
   it('paid: toggles, impossible for an absence or an empty day', () => {
@@ -94,6 +116,46 @@ describe('changes', () => {
     const data = removeWorker(sample(), 'a');
     expect(data.workers).toEqual([said]);
     expect(Object.keys(data.attendance)).toEqual(['s|2026-12-14']);
+    expect(data.projects).toEqual([{ ...villa, workerIds: ['s'] }]); // no longer attached anywhere
+  });
+  it('updating a worker keeps the projects', () => {
+    expect(updateWorker(sample(), 'a', 'Ali', 250).projects).toEqual([villa]);
+  });
+});
+
+describe('projects', () => {
+  it('adding a project (no worker yet), finding its name', () => {
+    const data = addProject(sample(), { id: 's2', name: 'École' });
+    expect(data.projects.map(p => p.name)).toEqual(['Villa', 'École']);
+    expect(data.projects[1].workerIds).toEqual([]);
+    expect(projectName(data, 's2')).toBe('École');
+    expect(projectName(data, 'x')).toBe('');
+    expect(sample().projects).toHaveLength(1); // no mutation
+  });
+  it('a worker can be attached to several projects; detaching keeps the days', () => {
+    let data = attachWorker(twoProjects(), 's2', 'a');
+    expect(projectWorkers(data, 's2')).toEqual([ali]);
+    expect(projectWorkers(data, 'v')).toEqual([ali, said]);
+    expect(attachWorker(data, 's2', 'a').projects[1].workerIds).toEqual(['a']); // no duplicate
+    data = detachWorker(data, 'v', 'a');
+    expect(projectWorkers(data, 'v')).toEqual([said]);
+    expect(data.attendance['a|2026-12-14'].project).toBe('v');
+    expect(projectWorkers(data, 'unknown')).toEqual([]);
+  });
+  it('project summary: workers, present on the day (on this project only), remaining owed', () => {
+    const data = twoProjects();
+    expect(projectSummary(data, 'v', '2026-12-14')).toEqual({ workers: 2, present: 2, remaining: 330 });
+    expect(projectSummary(data, 'v', '2026-12-15')).toEqual({ workers: 2, present: 0, remaining: 330 }); // Ali is at the school
+    expect(projectSummary(data, 's2', '2026-12-15')).toEqual({ workers: 0, present: 1, remaining: 100 });
+    expect(projectSummary(data, 'v', '2026-12-16')).toEqual({ workers: 2, present: 0, remaining: 330 }); // absent
+  });
+  it('totals filtered by project', () => {
+    const data = twoProjects();
+    expect(totals(data.attendance, 'a', week, 'v')).toEqual({ days: 1, owed: 200, paid: 200, remaining: 0 });
+    expect(totals(data.attendance, 'a', week, 's2')).toEqual({ days: 0.5, owed: 100, paid: 0, remaining: 100 });
+    expect(totals(data.attendance, 'a', week, null)).toEqual({ days: 1.5, owed: 300, paid: 200, remaining: 100 });
+    expect(teamTotals(data, 's2')).toEqual({ days: 0.5, owed: 100, paid: 0, remaining: 100 });
+    expect(teamTotals(data, 'v')).toEqual({ days: 3, owed: 530, paid: 200, remaining: 330 });
   });
 });
 
@@ -104,6 +166,11 @@ describe('export', () => {
     expect(csv[0]).toBe('﻿');
     expect(lines).toHaveLength(3);
     expect(lines[1].split(';').slice(0, 5)).toEqual(['"Ali"', '200', 'C payé', '½', 'A']);
+    expect(lines[1].split(';').slice(-4)).toEqual(['1,5', '300', '200', '100']);
+  });
+  it('week CSV with several projects: each cell names the day\'s project', () => {
+    const lines = weekCsv(twoProjects(), weekDays(new Date(2026, 11, 14))).slice(1).split('\r\n');
+    expect(lines[1].split(';').slice(2, 5)).toEqual(['"C payé · Villa"', '"½ · École"', '"A · Villa"']);
     expect(lines[1].split(';').slice(-4)).toEqual(['1,5', '300', '200', '100']);
   });
 });

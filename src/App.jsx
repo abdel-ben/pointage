@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sb, load, queries, runQueries } from './lib/supabase.js';
 import { EMPTY, dateKey, entryKey, mondayOf, dayIndex, addDays, weekDays, setStatus, togglePaid, addWorker, removeWorker,
-         updateWorker, payDays, weekCsv } from './lib/logic.js';
+         updateWorker, payDays, weekCsv, findProject, addProject, projectWorkers, attachWorker, detachWorker } from './lib/logic.js';
 import Login from './components/Login.jsx';
 import Header from './components/Header.jsx';
 import DayView from './components/DayView.jsx';
@@ -9,6 +9,8 @@ import TotalsView from './components/TotalsView.jsx';
 import HistoryView from './components/HistoryView.jsx';
 import WorkerDialog from './components/WorkerDialog.jsx';
 import MenuDialog from './components/MenuDialog.jsx';
+import ProjectDialog from './components/ProjectDialog.jsx';
+import ProjectsView from './components/ProjectsView.jsx';
 import { Toast, useToast } from './components/Toast.jsx';
 
 const now = new Date(), todayKey = dateKey(now);
@@ -24,15 +26,21 @@ export default function App() {
   const [data, setData] = useState(EMPTY);
   const [monday, setMonday] = useState(() => mondayOf(now));
   const [selectedIndex, setSelectedIndex] = useState(dayIndex(now));
-  const [view, setView] = useState('day');              // day | totals | history
+  const [view, setView] = useState('projects');         // projects (home) | day | totals | history
+  const [projectId, setProjectId] = useState('');       // open project ('' = none yet)
   const [historyWorkerId, setHistoryWorkerId] = useState('');  // history filter (kept between visits)
   const [editing, setEditing] = useState(false);       // false = closed, null = new worker, otherwise the worker
   const [menuOpen, setMenuOpen] = useState(false);
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false);
+
   const [installPrompt, setInstallPrompt] = useState(null);
   const [toast, showToast] = useToast();
 
   const days = useMemo(() => weekDays(monday), [monday]);
   const selected = days[selectedIndex];
+  const project = findProject(data, projectId);       // null if none open (or it disappeared after a reload)
+  const workers = project ? projectWorkers(data, project.id) : [];
+  const shownView = view === 'day' && !project ? 'projects' : view;
 
   const showLogin = useCallback(msg => { setLoginError(msg || ''); setPhase('login'); }, []);
 
@@ -68,7 +76,7 @@ export default function App() {
 
   // ---------- Attendance entry ----------
   function onSetStatus(worker, status) {
-    const next = setStatus(data, worker, selected.key, status);
+    const next = setStatus(data, worker, selected.key, status, project.id);
     setData(next);
     if (navigator.vibrate) navigator.vibrate(15);
     run(queries.saveAttendance(next, worker.id, selected.key));
@@ -81,15 +89,34 @@ export default function App() {
     run(queries.saveAttendance(next, worker.id, selected.key));
   }
 
+  // ---------- Projects ----------
+  function openProject(id) { setProjectId(id); onView('day'); }
+  function onProjectDialogClose(action, name) {
+    setProjectDialogOpen(false);
+    if (action !== 'save' || !name) return;
+    const created = { id: crypto.randomUUID(), name };
+    setData(addProject(data, created)); run(queries.insertProject(created));
+    showToast('Projet créé'); openProject(created.id);   // next step: add its workers
+  }
+
   // ---------- Worker dialog ----------
-  function onWorkerDialogClose(action, name, rate) {
+  function onWorkerDialogClose(action, name, rate, existingId) {
     const worker = editing; setEditing(false);
     if (!action || action === 'cancel') return;
-    if (!worker) {
+    if (!worker) {   // added to the open project: an existing worker, or a new one
+      if (existingId) {
+        setData(attachWorker(data, project.id, existingId)); run(queries.attachWorker(project.id, existingId));
+        showToast('Personne ajoutée au projet'); return;
+      }
       if (!name) return;
       const created = { id: crypto.randomUUID(), name, rate };
-      setData(addWorker(data, created)); run(queries.insertWorker(created));
+      setData(attachWorker(addWorker(data, created), project.id, created.id));
+      run(queries.insertWorker(created), queries.attachWorker(project.id, created.id));
       showToast('Personne ajoutée'); return;
+    }
+    if (action === 'detach') {   // days already recorded on the project are kept
+      setData(detachWorker(data, project.id, worker.id)); run(queries.detachWorker(project.id, worker.id));
+      showToast('Retirée du projet'); return;
     }
     if (action === 'delete') {
       if (!confirm(`Supprimer ${worker.name} et toutes ses journées ?`)) return;
@@ -123,23 +150,30 @@ export default function App() {
   return <>
     {phase === 'login' && <Login error={loginError} onLoggedIn={start} />}
     {phase === 'app' && <div id="app">
-      <Header days={days} selectedIndex={selectedIndex} todayKey={todayKey} showDays={view === 'day'} showWeek={view !== 'history'}
+      <Header title={shownView === 'day' ? project.name : 'Pointage chantier'} days={days} selectedIndex={selectedIndex} todayKey={todayKey} showDays={shownView === 'day'} showWeek={shownView === 'day' || shownView === 'totals'}
               onShift={n => setMonday(addDays(monday, n))} onSelect={setSelectedIndex} onMenu={() => setMenuOpen(true)} />
       <main>
-        {view === 'day' && <DayView data={data} days={days} selectedIndex={selectedIndex} onSetStatus={onSetStatus}
+        {shownView === 'projects' && <ProjectsView data={data} todayKey={todayKey} onOpen={openProject} />}
+        {shownView === 'day' && <DayView data={data} workers={workers} project={project.id} days={days} selectedIndex={selectedIndex} onSetStatus={onSetStatus}
                                     onTogglePaid={onTogglePaid} onEdit={w => setEditing(w)} onSelect={setSelectedIndex} />}
-        {view === 'totals' && <TotalsView data={data} />}
-        {view === 'history' && <HistoryView workers={data.workers} todayKey={todayKey} onWorkerId={setHistoryWorkerId}
+        {shownView === 'totals' && <TotalsView data={data} initialProject={projectId} />}
+        {shownView === 'history' && <HistoryView workers={data.workers} todayKey={todayKey} onWorkerId={setHistoryWorkerId}
                                             workerId={data.workers.some(w => w.id === historyWorkerId) ? historyWorkerId : ''} />}
       </main>
-      {view === 'day' && <button className="fab" aria-label="Ajouter une personne" onClick={() => setEditing(null)}>+</button>}
+      {shownView === 'projects' && <button className="fab" aria-label="Nouveau projet" onClick={() => setProjectDialogOpen(true)}>+</button>}
+      {shownView === 'day' && <button className="fab" aria-label="Ajouter une personne" onClick={() => setEditing(null)}>+</button>}
       <nav>
-        <button className={view === 'day' ? 'sel' : ''} onClick={() => onView('day')}><span>📋</span>Pointage</button>
-        <button className={view === 'totals' ? 'sel' : ''} onClick={() => onView('totals')}><span>💰</span>Totaux</button>
-        <button className={view === 'history' ? 'sel' : ''} onClick={() => onView('history')}><span>🕘</span>Historique</button>
+        <button className={shownView === 'projects' ? 'sel' : ''} onClick={() => onView('projects')}><span>🏗️</span>Projets</button>
+        <button className={shownView === 'day' ? 'sel' : ''} disabled={!project} onClick={() => onView('day')}><span>📋</span>Pointage</button>
+        <button className={shownView === 'totals' ? 'sel' : ''} onClick={() => onView('totals')}><span>💰</span>Totaux</button>
+        <button className={shownView === 'history' ? 'sel' : ''} onClick={() => onView('history')}><span>🕘</span>Historique</button>
       </nav>
     </div>}
-    {editing !== false && <WorkerDialog worker={editing} onClose={onWorkerDialogClose} />}
+    {/* key: a fresh dialog for each worker, so a late close event can never apply to another worker */}
+    {editing !== false && project && <WorkerDialog key={editing ? editing.id : 'new'} worker={editing} projectName={project.name}
+                                                   onClose={onWorkerDialogClose}
+                                                   others={data.workers.filter(w => !project.workerIds.includes(w.id))} />}
+    {projectDialogOpen && <ProjectDialog first={!data.projects.length} onClose={onProjectDialogClose} />}
     {menuOpen && <MenuDialog canInstall={!!installPrompt} onClose={onMenuClose} />}
     <Toast toast={toast} />
   </>;
