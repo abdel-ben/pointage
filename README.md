@@ -20,11 +20,18 @@ Interface hébergée sur **GitHub Pages**, login et données sur **Supabase** (g
 4. **Authentication > Sign In / Providers** : désactivez « Allow new users to sign up », pour que personne d'autre ne puisse créer de compte.
 5. **Project Settings > API** : copiez « Project URL » et la clé « anon public ».
 
-### 2. Configuration
-Ouvrez `docs/config.js` et collez l'URL et la clé « anon ». Cette clé peut être publique : ce sont les règles de la base (`supabase.sql`) qui protègent vos données.
+### 2. Configuration (hors du dépôt)
+L'URL et la clé ne sont pas dans le code. Dans le dépôt GitHub : **Settings > Secrets and variables > Actions > Variables**, créez :
+- `SUPABASE_URL` : la « Project URL » ;
+- `SUPABASE_PUBLISHABLE_KEY` : la clé « publishable » (`sb_publishable_…`).
+
+À chaque envoi sur `main`, `.github/workflows/pages.yml` crée `docs/config.js` avec ces valeurs puis publie le site.
+Cette clé reste visible dans la page publiée (c'est normal pour une clé « publishable ») : ce sont les règles de la base (`supabase.sql`) qui protègent vos données.
+
+Pour essayer sur votre ordinateur : copiez `docs/config.example.js` en `docs/config.js` et remplissez-le (ce fichier est ignoré par git).
 
 ### 3. GitHub Pages
-Dans le dépôt : **Settings > Pages**, source « Deploy from a branch », branche `main`, dossier `/docs`.
+Dans le dépôt : **Settings > Pages**, source « GitHub Actions ».
 L'application sera à l'adresse `https://abdel-ben.github.io/pointage/`.
 (Avec un compte GitHub gratuit, Pages exige un dépôt public.)
 
